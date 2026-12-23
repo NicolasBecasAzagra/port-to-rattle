@@ -11,9 +11,10 @@ import sys
 from pathlib import Path
 
 BUILD_RULES = (
-    (re.compile(r"\bproved\s*=\s*False\b"), "proofs are turned off"),
+    (re.compile(r"\bproved\s*=\s*(False|0|select)\b"), "proofs are turned off or conditional"),
     (re.compile(r"\bunproved\s*="), "modules are listed as unproved"),
     (re.compile(r"\baxioms\s*="), "axioms are allowed"),
+    (re.compile(r"--unproved\b"), "build without proofs"),
 )
 SOURCE_RULES = ((re.compile(r'\bextern\s+"'), "foreign code: its contracts are axioms"),)
 SCRIPT_RULES = ((re.compile(r"--unproved\b"), "build without proofs"),)
@@ -26,7 +27,7 @@ def rules_for(path):
         return BUILD_RULES, "#"
     if path.suffix in {".rt", ".rs"}:
         return SOURCE_RULES, "//"
-    if path.suffix in {".sh", ".yml", ".yaml"} or path.name == "Makefile":
+    if path.suffix in {".sh", ".yml", ".yaml"} or path.name in {"Makefile", ".bazelrc"}:
         return SCRIPT_RULES, "#"
     return (), ""
 
