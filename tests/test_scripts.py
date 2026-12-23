@@ -120,6 +120,14 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("5 findings in 3 files", output)
 
+    def test_other_ways_to_skip_proofs_are_reported(self):
+        code, output = self.audit(
+            BUILD__bazel='proved = select({"//x": False}),\nproved = 0,\nargs = ["--unproved"],\n',
+            __bazelrc="build --unproved\n",
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("4 findings in 2 files", output)
+
     def test_nothing_to_read_is_an_error(self):
         self.assertEqual(self.audit(notes__txt="proved = False")[0], 2)
 
