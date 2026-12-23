@@ -33,10 +33,11 @@ checkout when they disagree.
 
 ## 1. Check that it can be done
 
-Start with the scanner, run from the project's root:
+Run every script from the project's root. Set `SKILL` to the folder that holds this file:
 
 ```sh
-python3 <this skill's folder>/scripts/scan.py .
+SKILL=.claude/skills/port-to-rattle-anything   # adjust to where this file is
+python3 "$SKILL/scripts/scan.py" .
 ```
 
 It lists recognized blockers and third-party dependencies, says which files can be ported now and
@@ -50,12 +51,14 @@ and let the user choose a smaller scope.
 Then check the toolchain. Rattle runs on x86-64 Linux with AVX2 only:
 
 ```sh
-uname -sm && grep -o -m1 avx2 /proc/cpuinfo
-ls "$RATTLE_REPO/rattle/build/rattle" && command -v bazel
+uname -sm; grep -q -w avx2 /proc/cpuinfo && echo "avx2: yes" || echo "avx2: no"
+command -v bazel || echo "bazel: missing"
+test -x "${RATTLE_REPO:?set it to your anthropics/rattle checkout}/rattle/build/rattle" \
+  && echo "compiler: built" || echo "compiler: missing"
 ```
 
-`RATTLE_REPO` is the user's checkout of `anthropics/rattle`. If there is no toolchain, say so.
-You may still plan the port and write code, but call all of it **unbuilt**.
+**Without a toolchain**, say so. You may still plan and write leaf modules, but skip the comparison
+and the proofs of the port, and report it as **unbuilt**.
 
 ## 2. Record the behavior
 
@@ -68,12 +71,23 @@ Before porting, write cases as JSON Lines, one per line:
 Generate them from a description of the inputs, which covers edge values first:
 
 ```sh
-echo '{"args": [{"type": "int", "min": 0, "max": 255}]}' > spec.json
-python3 <this skill's folder>/scripts/cases.py spec.json > cases.jsonl
+echo '{"stdin": {"type": "ints", "min": -1000, "max": 1000, "max_len": 8}}' > spec.json
+python3 "$SKILL/scripts/cases.py" spec.json > cases.jsonl
 ```
 
-The script's header lists the input types. Add by hand the cases it cannot guess, such as each
-error path. `stdin_b64` takes binary input instead of `stdin`. Cover empty input, limits of every integer
+The script's header lists the input types. **It only makes well-formed input**, so add malformed
+cases by hand, for example:
+
+```json
+{"name": "letters", "stdin": "abc"}
+{"name": "decimal", "stdin": "1.5"}
+{"name": "plus sign", "stdin": "+5"}
+{"name": "underscore", "stdin": "1_000"}
+{"name": "non-ASCII digits", "stdin": "١٢"}
+{"name": "invalid UTF-8", "stdin_b64": "/w=="}
+```
+
+`stdin_b64` takes binary input instead of `stdin`. Cover empty input, limits of every integer
 type, overflow, non-ASCII text, malformed input and every error path. Run the original's own
 tests too and record the result.
 
@@ -89,32 +103,57 @@ plan and wait for the user's approval.
 - From Rust: read [references/from-rust.md](references/from-rust.md).
 - From any other language: read [references/from-other-languages.md](references/from-other-languages.md).
 
+Keep the port out of the original's folders. The simplest place to build it is inside the Rattle
+checkout, which needs no Bazel setup of its own:
+
+```text
+$RATTLE_REPO/rattle/ports/NAME/
+  BUILD.bazel
+  src/main.rt        # or src/lib.rt
+```
+
+```python
+load("//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name="NAME",
+    deps=["//library/std"],
+)
+```
+
+Build with `bazel build //ports/NAME:NAME` from `$RATTLE_REPO/rattle`. To keep the port in another
+Bazel module, start from `rattle/tests/outside` and note that Bazel reads the Rust toolchain
+settings from the root module only, so copy them from `rattle/MODULE.bazel` and `rattle/.bazelrc`.
+
 Translate faithfully, keeping names and structure. Get each module building and matching before
 starting the next one.
 
 ## 5. Compare
 
 ```sh
-python3 scripts/compare.py --cases cases.jsonl \
+python3 "$SKILL/scripts/compare.py" --cases cases.jsonl --stderr \
   --original "python3 original.py" \
-  --port "bazel-bin/path/to/port"
+  --port "$RATTLE_REPO/rattle/bazel-bin/ports/NAME/NAME"
 ```
 
 It compares standard output and the exit code, standard error with `--stderr`, and the files each
-side writes with `--files`. Give a case input files with `"files": {"in.txt": "..."}`. Add
+side writes with `--files`. Drop `--stderr` only if the user agrees that messages may differ. Give a case input files with `"files": {"in.txt": "..."}`. Add
 `--shrink` to get the smallest input that still differs, and debug from that. It does not compare
 network traffic or timing, nor files written outside the case's folder.
 
-Fix the port on any difference, never the recorded behavior. Then check that the cases can tell
+Fix the port on any difference, never the recorded behavior. A difference that cannot or should not
+be reproduced needs the user's approval: move its case to `cases-known-diff.jsonl` and list it in
+the report, so that the main cases pass. Then check that the cases can tell
 right from wrong: `mutate.py` breaks the port one change at a time and runs a check on each.
 
 ```sh
-python3 <this skill's folder>/scripts/mutate.py path/to/lib.rt -- sh -c \
-  'bazel build //pkg:port && python3 <skill>/scripts/compare.py --cases cases.jsonl \
-   --original "python3 original.py" --port bazel-bin/pkg/port'
+python3 "$SKILL/scripts/mutate.py" path/to/main.rt -- sh -c 'BUILD_AND_COMPARE'
 ```
 
-Add a case for every change that survives.
+where `BUILD_AND_COMPARE` builds the port and runs the comparison with `--fail-fast`, using paths
+that work from the folder you run this in. A few dozen well chosen cases keep it quick. For every
+change that survives, add a case that catches it, or explain why it behaves the same (`<` for `<=`
+in a minimum does).
 
 ## 6. Add contracts and prove
 
@@ -123,7 +162,7 @@ caller relies on, not a restatement of the body. A contract can be too weak and 
 run `mutate.py` with the build alone as the check:
 
 ```sh
-python3 <this skill's folder>/scripts/mutate.py path/to/lib.rt -- bazel build //pkg:port
+python3 "$SKILL/scripts/mutate.py" path/to/lib.rt -- bazel build //ports/NAME:NAME
 ```
 
 A surviving change is something the contracts allow. Strengthen them, or say so in the report.
@@ -133,13 +172,14 @@ Finish with a full `bazel build`, since `.dev` gives no verdict. Then compare ag
 proved binary, and audit for shortcuts:
 
 ```sh
-python3 scripts/audit.py path/to/port
+python3 "$SKILL/scripts/audit.py" "$RATTLE_REPO/rattle/ports/NAME"
 ```
 
 ## 7. Report
 
 | Item | Say |
 |---|---|
+| Build | Built and proved, built without proofs, or **unbuilt** |
 | Behavior | Number of cases, what they cover, any differences |
 | Proof | Functions with contracts and the clauses, and whether the full build passed |
 | Not covered | Functions without contracts, side effects not compared, cases not tried |
