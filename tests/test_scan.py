@@ -97,6 +97,17 @@ class ScanTest(unittest.TestCase):
         report = scan.scan(self.root)
         self.assertEqual(report["unread"][0]["path"], "package.json")
 
+    def test_a_hostile_manifest_is_listed_as_not_read(self):
+        self.write("package.json", "[" * 200_000)
+        self.write("main.js", "let a = 1\n")
+        self.assertEqual(scan.scan(self.root)["unread"][0]["path"], "package.json")
+
+    def test_an_unprintable_file_name_does_not_break_the_report(self):
+        self.write("main.py", "print(1)\n")
+        report = scan.scan(self.root)
+        report["files"][0]["path"] = "bad\udcff.py"
+        scan.markdown(report).encode("utf-8")
+
     def test_unchecked_languages_say_so(self):
         self.write("App.swift", "let a = 1\n")
         code, output = self.run_scan()
