@@ -3,10 +3,11 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-23
 
 ### Added
 
+- `compare.py --fail-fast`, and `mutate.py` shows why the unchanged file fails.
 - `scan.py` follows imports: status of each file, porting order and what to unblock first. It skips
   comments and literals, and checks C#, Kotlin, Swift, Ruby and PHP too.
 - `compare.py --files` compares the files each side writes, and `--shrink` reduces failing inputs.
@@ -14,6 +15,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 ### Changed
 
 - The project, plugin and skill are now called `port-to-rattle-anything`.
+
+### Fixed
+
+- Eleven problems in the skill's instructions, found by having a fresh agent follow them.
 
 ## [0.2.0] - 2026-12-23
 
@@ -39,5 +44,6 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 - `audit.py`, to list disabled proofs and assumptions.
 - Comparison demo, tests and CI.
 
+[0.3.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.3.0
 [0.2.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.2.0
 [0.1.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.1.0
