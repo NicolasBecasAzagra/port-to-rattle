@@ -33,7 +33,16 @@ checkout when they disagree.
 
 ## 1. Check that it can be done
 
-Read [references/scope.md](references/scope.md) and check the project against it **before writing
+Start with the scanner, run from the project's root:
+
+```sh
+python3 <this skill's folder>/scripts/scan.py .
+```
+
+It lists recognized blockers, third-party dependencies and the files to start with. It is a text
+search: confirm each finding by reading the line, and read the code it did not flag too.
+
+Then read [references/scope.md](references/scope.md) and check the project against it **before writing
 any code**. Report blockers to the user with file and line. Stop if a blocker has no way around it
 and let the user choose a smaller scope.
 

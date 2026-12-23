@@ -3,6 +3,12 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `scan.py`, to report what stands between a project and a port.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
