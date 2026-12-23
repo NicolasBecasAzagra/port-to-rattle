@@ -99,8 +99,10 @@ python3 scripts/compare.py --cases cases.jsonl \
   --port "bazel-bin/path/to/port"
 ```
 
-It compares standard output and the exit code, and standard error with `--stderr`. It does not
-compare files, network traffic or timing. Check those separately if the program uses them.
+It compares standard output and the exit code, standard error with `--stderr`, and the files each
+side writes with `--files`. Give a case input files with `"files": {"in.txt": "..."}`. Add
+`--shrink` to get the smallest input that still differs, and debug from that. It does not compare
+network traffic or timing, nor files written outside the case's folder.
 
 Fix the port on any difference, never the recorded behavior. Then check that the cases can tell
 right from wrong: `mutate.py` breaks the port one change at a time and runs a check on each.

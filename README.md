@@ -68,7 +68,7 @@ All work without the skill and have no dependencies.
 |---|---|
 | [`scan.py`](skills/port-to-rattle-anything/scripts/scan.py) | Reports blockers, dependencies and where to start, for any project folder |
 | [`cases.py`](skills/port-to-rattle-anything/scripts/cases.py) | Generates inputs for the comparison: edge values first, then seeded random ones |
-| [`compare.py`](skills/port-to-rattle-anything/scripts/compare.py) | Runs the original and the port on the same cases and compares exit code and output |
+| [`compare.py`](skills/port-to-rattle-anything/scripts/compare.py) | Compares exit code, output and written files on the same cases, and shrinks failing inputs |
 | [`mutate.py`](skills/port-to-rattle-anything/scripts/mutate.py) | Breaks the port on purpose and lists the changes that the proofs or cases miss |
 | [`audit.py`](skills/port-to-rattle-anything/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
 
@@ -77,7 +77,8 @@ Try the [comparison demo](examples/compare-demo), which needs no Rattle toolchai
 ## Limits
 
 - It does not make Rattle run anywhere new: x86-64 Linux only.
-- `compare.py` does not compare files, network traffic or timing.
+- `compare.py` does not compare network traffic, timing or files written outside the case's folder.
+  Running a case in its own folder is not a sandbox.
 - `scan.py` and `audit.py` are text searches, so a clean result proves nothing.
 
 ## Related work
