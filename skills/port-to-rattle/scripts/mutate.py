@@ -13,6 +13,7 @@ Exit codes: 0 every change was caught, 1 some survived, 2 the check could not ru
 """
 
 import argparse
+import contextlib
 import os
 import re
 import signal
@@ -41,24 +42,44 @@ TARGET = re.compile(
 )
 
 RUST_LIKE = {".rt", ".rs"}
-HIDDEN = {
-    "rust": re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])'""", re.S),
-    "python": re.compile(
-        r'''\#[^\n]*|""".*?"""|\'\'\'.*?\'\'\'|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S
-    ),
-}
-CLAUSE = re.compile(r"(?:\b(?:requires|ensures|always|ghost)\b|\bprove!)[^{};]*\{")
+PYTHON_HIDDEN = re.compile(
+    r'''\#[^\n]*|""".*?"""|\'\'\'.*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'''', re.S
+)
+# A raw string ends only at a quote with as many `#` as opened it. A lone `'a` is a lifetime.
+RUST_HIDDEN = re.compile(
+    r"""//[^\n]*|/\*|\bb?r(\#*)".*?"\1|"(?:\\.|[^"\\])*"|\'(?:\\.[^\'\n]*|[^\'\\\n])\'""", re.S
+)
+COMMENT_EDGE = re.compile(r"/\*|\*/")
+# `if always {` tests a variable of that name, and opens no clause.
+CLAUSE = re.compile(
+    r"(?<!\bif )(?<!\bwhile )(?<!\bmatch )"
+    r"(?:\b(?:requires|ensures|always|ghost|spec)\b|\bprove!)[^{};]*\{"
+)
 
 
-def blank(match):
-    return re.sub(r"[^\n]", " ", match.group())
+def blank(text):
+    return re.sub(r"[^\n]", " ", text)
 
 
-def mask(text, suffix):
-    """Return the text with everything that must not change replaced by spaces."""
-    if suffix not in RUST_LIKE:
-        return HIDDEN["python"].sub(blank, text)
-    masked = HIDDEN["rust"].sub(blank, text)
+def comment_end(text, start):
+    """Return where the block comment at start ends. Rust comments nest."""
+    depth = 0
+    for edge in COMMENT_EDGE.finditer(text, start):
+        depth += 1 if edge.group() == "/*" else -1
+        if depth == 0:
+            return edge.end()
+    return len(text)
+
+
+def mask_rust(text):
+    """Blank comments and literals, then contract and specification blocks."""
+    parts = []
+    done = 0
+    while found := RUST_HIDDEN.search(text, done):
+        end = comment_end(text, found.start()) if found.group() == "/*" else found.end()
+        parts += [text[done : found.start()], blank(text[found.start() : end])]
+        done = end
+    masked = "".join(parts) + text[done:]
     chars = list(masked)
     for clause in CLAUSE.finditer(masked):
         depth = 0
@@ -68,10 +89,15 @@ def mask(text, suffix):
             if depth == 0:
                 break
             end += 1
-        for index in range(clause.start(), min(end + 1, len(masked))):
-            if chars[index] != "\n":
-                chars[index] = " "
+        chars[clause.start() : end + 1] = blank(masked[clause.start() : end + 1])
     return "".join(chars)
+
+
+def mask(text, suffix):
+    """Return the text with everything that must not change replaced by spaces."""
+    if suffix in RUST_LIKE:
+        return mask_rust(text)
+    return PYTHON_HIDDEN.sub(lambda match: blank(match.group()), text)
 
 
 def mutants(text, suffix):
@@ -84,7 +110,7 @@ def mutants(text, suffix):
 
 
 def passes(command, timeout):
-    """Run the check. A timeout counts as a failed check."""
+    """Run the check. Return None if it timed out."""
     try:
         process = subprocess.Popen(
             command,
@@ -97,12 +123,12 @@ def passes(command, timeout):
     try:
         return process.wait(timeout=timeout) == 0
     except subprocess.TimeoutExpired:
-        return False
+        return None
     finally:
         # The check's own children must not outlive it and read the next change.
-        if process.poll() is None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
+        process.wait()
 
 
 def interrupt(*_):
@@ -111,7 +137,7 @@ def interrupt(*_):
 
 def check_file(path, command, timeout, limit):
     backup = path.with_name(path.name + ".orig")
-    if backup.exists():
+    if backup.exists() or backup.is_symlink():
         raise RuntimeError(f"{backup} exists: restore or delete it first")
     original = path.read_bytes()
     changes = list(mutants(original.decode("utf-8"), path.suffix))[:limit]
@@ -120,19 +146,27 @@ def check_file(path, command, timeout, limit):
     if not passes(command, timeout):
         raise RuntimeError("the check fails on the unchanged file")
     survivors = []
-    previous = signal.signal(signal.SIGTERM, interrupt)
-    backup.write_bytes(original)
+    timeouts = 0
+    # A closed terminal or a dropped connection must restore the file too.
+    stops = (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
+    previous = {stop: signal.signal(stop, interrupt) for stop in stops}
+    # Mode "x" never writes to a file or link that is already there.
+    with open(backup, "xb") as handle:
+        handle.write(original)
     try:
         for line, old, new, text in changes:
             path.write_bytes(text.encode("utf-8"))
-            if passes(command, timeout):
+            result = passes(command, timeout)
+            timeouts += result is None
+            if result:
                 survivors.append((line, old, new))
                 print(f"SURVIVED {path}:{line}: {old} -> {new}", flush=True)
     finally:
         path.write_bytes(original)
         backup.unlink()
-        signal.signal(signal.SIGTERM, previous)
-    return len(changes), survivors
+        for stop, handler in previous.items():
+            signal.signal(stop, handler)
+    return len(changes), survivors, timeouts
 
 
 def main(argv=None):
@@ -150,14 +184,17 @@ def main(argv=None):
     try:
         if not command:
             raise RuntimeError("give the check after --")
-        total, survivors = check_file(Path(options.file), command, options.timeout, options.limit)
+        total, survivors, timeouts = check_file(
+            Path(options.file), command, options.timeout, options.limit
+        )
     except (OSError, UnicodeError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print("error: interrupted, the file is restored", file=sys.stderr)
         return 2
-    print(f"{total - len(survivors)}/{total} changes caught")
+    note = f", {timeouts} of them by timeout" if timeouts else ""
+    print(f"{total - len(survivors)}/{total} changes caught{note}")
     return 1 if survivors else 0
 
 
