@@ -10,7 +10,7 @@ Rust-like language with machine-checked proofs.
 
 ## Status
 
-Early (0.2.0). The scripts are tested. The skill's guidance is taken from Rattle's
+Early (0.3.0). The scripts are tested. The skill's guidance is taken from Rattle's
 documentation at commit `3237c14`, and **no port has been built or proved with it yet**. If you
 try it on a real Rattle toolchain, please
 [tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/issues).
