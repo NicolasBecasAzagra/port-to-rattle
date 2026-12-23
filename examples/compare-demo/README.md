@@ -6,7 +6,7 @@ Rattle toolchain. **No Rattle code runs here.**
 From the repository root:
 
 ```sh
-python3 skills/port-to-rattle/scripts/compare.py \
+python3 skills/port-to-rattle-anything/scripts/compare.py \
   --cases examples/compare-demo/cases.jsonl \
   --original "python3 examples/compare-demo/original.py" \
   --port "python3 examples/compare-demo/wrong_port.py"
