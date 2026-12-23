@@ -1,7 +1,10 @@
 import contextlib
 import io
+import signal
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -33,7 +36,31 @@ class MaskTest(unittest.TestCase):
         self.assertEqual(changes, [(3, "==", "!="), (3, "0", "1")])
 
 
-class MutateTest(unittest.TestCase):
+class RustLexingTest(unittest.TestCase):
+    def changed_lines(self, text):
+        return [line for line, *_ in mutate.mutants(text, ".rt")]
+
+    def test_spec_blocks_are_kept(self):
+        text = "fn f()\n    spec { λ run. total_if (a < b) }\n{\n    a < b\n}\n"
+        self.assertEqual(self.changed_lines(text), [4])
+
+    def test_raw_strings_do_not_flip_the_quotes(self):
+        text = 'let a = r#"x " 1 < 2"#;\nlet b = br"\\";\nif c < d {}\nlet e = "f < g";\n'
+        self.assertEqual(self.changed_lines(text), [3])
+
+    def test_nested_block_comments_are_kept(self):
+        text = "/* a /* b */ c < d */\nif e < f {}\n"
+        self.assertEqual(self.changed_lines(text), [2])
+
+    def test_lifetimes_are_not_character_literals(self):
+        text = "fn f<'a>(x: &'a u8) -> bool { *x < 2 || '}' == 'b' }\n"
+        self.assertEqual([old for _, old, _, _ in mutate.mutants(text, ".rt")], ["<", "||", "=="])
+
+    def test_a_variable_named_like_a_clause_is_not_a_clause(self):
+        self.assertEqual(self.changed_lines("if always {\n    a < b\n}\n"), [2])
+
+
+class Project(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -52,6 +79,8 @@ class MutateTest(unittest.TestCase):
         self.assertFalse((self.folder / "sign.py.orig").exists())
         return code, output.getvalue()
 
+
+class MutateTest(Project):
     def test_a_weak_check_lets_changes_survive(self):
         code, output = self.run_check("assert sign(5)")
         self.assertEqual(code, 1)
@@ -74,6 +103,51 @@ class MutateTest(unittest.TestCase):
         (self.folder / "sign.py.orig").write_text("x")
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(mutate.main([str(self.source), "--", "true"]), 2)
+
+
+class SafetyTest(Project):
+    def test_a_closed_terminal_restores_the_file(self):
+        script = Path(mutate.__file__)
+        check = (
+            f"import time, sys; sys.path.insert(0, {str(self.folder)!r}); from sign import sign\n"
+        )
+        started = str(self.folder / "started")
+        check += f"if not sign(1) or sign(0): open({started!r}, 'w').close(); time.sleep(30)"
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                str(script),
+                str(self.source),
+                "--",
+                sys.executable,
+                "-B",
+                "-c",
+                check,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(process.kill)
+        for _ in range(200):
+            if (self.folder / "started").exists():
+                break
+            time.sleep(0.05)
+        process.send_signal(signal.SIGHUP)
+        self.assertEqual(process.wait(timeout=10), 2)
+        self.assertEqual(self.source.read_bytes(), self.text.encode())
+
+    def test_a_dangling_backup_link_is_not_written_through(self):
+        target = self.folder / "elsewhere"
+        (self.folder / "sign.py.orig").symlink_to(target)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(mutate.main([str(self.source), "--", "true"]), 2)
+        self.assertFalse(target.exists())
+
+    def test_children_of_the_check_are_killed(self):
+        marker = self.folder / "late"
+        mutate.passes(["sh", "-c", f"(sleep 1; touch '{marker}') &"], 10)
+        time.sleep(1.5)
+        self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":
