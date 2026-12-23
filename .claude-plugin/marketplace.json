@@ -1,0 +1,12 @@
+{
+  "name": "port-to-rattle",
+  "owner": { "name": "NicolasBecasAzagra", "url": "https://github.com/NicolasBecasAzagra" },
+  "description": "Agent skill for porting programs to Rattle.",
+  "plugins": [
+    {
+      "name": "port-to-rattle",
+      "source": "./",
+      "description": "Port programs to Rattle, compare them with the original and prove contracts."
+    }
+  ]
+}
