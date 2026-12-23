@@ -3,13 +3,20 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-23
 
 ### Added
 
 - `cases.py`, to generate comparison inputs.
 - `mutate.py`, to find changes that contracts or cases miss.
 - `scan.py`, to report what stands between a project and a port.
+
+### Fixed
+
+- `mutate.py` leaves specifications and literals unchanged and restores the file on a closed terminal.
+- `compare.py` reports unusable cases as errors, not as differences.
+- `scan.py` survives hostile manifests and unprintable file names.
+- `audit.py` reports more ways of skipping proofs.
 
 ## [0.1.0] - 2026-12-23
 
@@ -20,4 +27,5 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 - `audit.py`, to list disabled proofs and assumptions.
 - Comparison demo, tests and CI.
 
+[0.2.0]: https://github.com/NicolasBecasAzagra/port-to-rattle/releases/tag/v0.2.0
 [0.1.0]: https://github.com/NicolasBecasAzagra/port-to-rattle/releases/tag/v0.1.0
