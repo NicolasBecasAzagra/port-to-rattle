@@ -60,13 +60,23 @@ Then ask, for example: `Port this project to Rattle`.
   which include hours of build time and 32 GiB of memory for a build from source.
 - To write proofs: the `rattle` and `antt` skills that ship with Rattle.
 
+## See what your project needs
+
+```sh
+python3 skills/port-to-rattle-anything/scripts/scan.py path/to/project
+```
+
+The report shows how much of the code has no recognized blocker, how much waits for a blocked file,
+and an order that ports each file after the ones it needs. Imports are followed in Rust, Python,
+JavaScript, TypeScript, C and C++.
+
 ## Scripts
 
 All work without the skill and have no dependencies.
 
 | Script | Purpose |
 |---|---|
-| [`scan.py`](skills/port-to-rattle-anything/scripts/scan.py) | Reports blockers, dependencies and where to start, for any project folder |
+| [`scan.py`](skills/port-to-rattle-anything/scripts/scan.py) | Reports blockers, dependencies, what can be ported now, in what order and what to unblock first |
 | [`cases.py`](skills/port-to-rattle-anything/scripts/cases.py) | Generates inputs for the comparison: edge values first, then seeded random ones |
 | [`compare.py`](skills/port-to-rattle-anything/scripts/compare.py) | Compares exit code, output and written files on the same cases, and shrinks failing inputs |
 | [`mutate.py`](skills/port-to-rattle-anything/scripts/mutate.py) | Breaks the port on purpose and lists the changes that the proofs or cases miss |

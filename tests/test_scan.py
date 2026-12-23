@@ -65,6 +65,70 @@ class ScanTest(unittest.TestCase):
         names = {d["name"] for d in scan.scan(self.root)["dependencies"]}
         self.assertEqual(names, {"serde", "log", "tokio", "react", "requests", "a.com/x"})
 
+    def statuses(self):
+        report = scan.scan(self.root)
+        ordered = sorted(report["files"], key=lambda f: f["order"])
+        return [(f["path"], f["status"]) for f in ordered], report
+
+    def test_a_file_waits_for_the_blocked_file_that_it_needs(self):
+        self.write("app.py", "import store\n")
+        self.write("store.py", "from tool import run\n")
+        self.write("tool.py", "import subprocess\ndef run():\n    pass\n")
+        self.write("pure.py", "x = 1\n")
+        order, report = self.statuses()
+        self.assertEqual(
+            order,
+            [
+                ("tool.py", "blocked"),
+                ("store.py", "waits"),
+                ("app.py", "waits"),
+                ("pure.py", "ready"),
+            ],
+        )
+        tool = next(f for f in report["files"] if f["path"] == "tool.py")
+        self.assertEqual(tool["holds_back"], 2)
+
+    def test_imports_are_followed_in_each_language(self):
+        self.write("src/main.rs", "mod a;\nfn main() {}\n")
+        self.write("src/a.rs", "use crate::b::Thing;\n")
+        self.write("src/b.rs", "pub struct Thing;\n")
+        self.write("web/app.ts", "import { x } from './lib.js'\n")
+        self.write("web/lib.ts", "export const x = 1\n")
+        self.write("c/main.c", '#include "util.h"\n')
+        self.write("c/util.h", "int f(void);\n")
+        self.write("c/util.c", '#include "util.h"\n')
+        self.write("pkg/a.py", "from . import b\n")
+        self.write("pkg/b.py", "y = 1\n")
+        needs = {f["path"]: f["needs"] for f in scan.scan(self.root)["files"]}
+        self.assertEqual(needs["src/main.rs"], ["src/a.rs"])
+        self.assertEqual(needs["src/a.rs"], ["src/b.rs"])
+        self.assertEqual(needs["web/app.ts"], ["web/lib.ts"])
+        self.assertEqual(needs["c/main.c"], ["c/util.c", "c/util.h"])
+        self.assertEqual(needs["pkg/a.py"], ["pkg/b.py"])
+
+    def test_files_that_need_each_other_share_their_blockers(self):
+        self.write("a.py", "import b\n")
+        self.write("b.py", "import a\nimport mmap\n")
+        order, _ = self.statuses()
+        self.assertEqual(sorted(order), [("a.py", "waits"), ("b.py", "blocked")])
+
+    def test_literals_and_comments_are_not_blockers(self):
+        self.write("a.py", 'x = "subprocess"\n"""\nimport mmap\n"""\n')
+        self.write("b.rs", 'let s = "static mut"; /* process::Command\n mmap */\n')
+        self.write("c.ts", "const s = `window.alert`\n")
+        self.assertEqual(self.reasons(), set())
+
+    def test_rules_that_read_literals_still_match(self):
+        self.write("a.rs", 'extern "C" {}\n')
+        self.write("b.js", "const cp = require('node:child_process')\n")
+        self.write("c.go", 'import "os/exec"\n')
+        self.assertEqual({path for path, *_ in self.reasons()}, {"a.rs", "b.js", "c.go"})
+
+    def test_a_long_chain_does_not_exhaust_the_stack(self):
+        for i in range(1500):
+            self.write(f"m{i}.py", f"import m{i + 1}\n")
+        self.assertEqual(len(self.statuses()[0]), 1500)
+
     def test_crates_of_the_project_are_not_dependencies(self):
         self.write(
             "Cargo.toml",
@@ -110,12 +174,12 @@ class ScanTest(unittest.TestCase):
         report["files"][0]["path"] = "bad\udcff.py"
         scan.markdown(report).encode("utf-8")
 
-    def test_unchecked_languages_say_so(self):
+    def test_a_language_without_import_following_says_so(self):
         self.write("App.swift", "let a = 1\n")
         code, output = self.run_scan()
         self.assertEqual(code, 0)
-        self.assertIn("| Swift | 1 | 1 | not checked |", output)
-        self.assertIn("No checked file is free of findings.", output)
+        self.assertIn("| Swift | 1 | 1 | 0 |", output)
+        self.assertIn("Imports are not followed in: Swift.", output)
 
     def test_json_output(self):
         self.write("main.py", "print(1)\n")
