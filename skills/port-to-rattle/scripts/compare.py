@@ -92,7 +92,7 @@ def main(argv=None):
                 print(f"DIFF {name}")
                 for difference in found:
                     print(f"  {difference}")
-    except (CompareError, OSError) as error:
+    except (CompareError, OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 

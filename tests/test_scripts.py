@@ -87,6 +87,12 @@ class CompareTest(unittest.TestCase):
                 self.cases.write_text(line + "\n")
                 self.assertEqual(self.compare(ECHO, ECHO)[0], 2)
 
+    def test_unusable_cases_are_errors_not_differences(self):
+        for content in (b"\xff\n", b'{"args": ["a\\u0000b"]}\n'):
+            with self.subTest(content=content):
+                self.cases.write_bytes(content)
+                self.assertEqual(self.compare(ECHO, ECHO)[0], 2)
+
 
 class AuditTest(unittest.TestCase):
     def setUp(self):
