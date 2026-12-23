@@ -67,6 +67,7 @@ All work without the skill and have no dependencies.
 | Script | Purpose |
 |---|---|
 | [`scan.py`](skills/port-to-rattle/scripts/scan.py) | Reports blockers, dependencies and where to start, for any project folder |
+| [`cases.py`](skills/port-to-rattle/scripts/cases.py) | Generates inputs for the comparison: edge values first, then seeded random ones |
 | [`compare.py`](skills/port-to-rattle/scripts/compare.py) | Runs the original and the port on the same cases and compares exit code and output |
 | [`audit.py`](skills/port-to-rattle/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
 
