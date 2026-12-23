@@ -7,6 +7,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Added
 
+- `scan.py` follows imports: status of each file, porting order and what to unblock first. It skips
+  comments and literals, and checks C#, Kotlin, Swift, Ruby and PHP too.
 - `compare.py --files` compares the files each side writes, and `--shrink` reduces failing inputs.
 
 ### Changed

@@ -39,7 +39,8 @@ Start with the scanner, run from the project's root:
 python3 <this skill's folder>/scripts/scan.py .
 ```
 
-It lists recognized blockers, third-party dependencies and the files to start with. It is a text
+It lists recognized blockers and third-party dependencies, says which files can be ported now and
+which wait for a blocked one, gives the porting order and what to unblock first. It is a text
 search: confirm each finding by reading the line, and read the code it did not flag too.
 
 Then read [references/scope.md](references/scope.md) and check the project against it **before writing
