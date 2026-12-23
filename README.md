@@ -10,7 +10,7 @@ Rust-like language with machine-checked proofs.
 
 ## Status
 
-Early (0.1.0). The two scripts are tested. The skill's guidance is taken from Rattle's
+Early (0.1.0). The scripts are tested. The skill's guidance is taken from Rattle's
 documentation at commit `3237c14`, and **no port has been built or proved with it yet**. If you
 try it on a real Rattle toolchain, please
 [tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle/issues).
@@ -39,6 +39,14 @@ In Claude Code:
 /plugin install port-to-rattle@port-to-rattle
 ```
 
+To add it to one project only, run this from the project's root:
+
+```sh
+git clone --depth 1 https://github.com/NicolasBecasAzagra/port-to-rattle /tmp/port-to-rattle
+mkdir -p .claude/skills
+cp -R /tmp/port-to-rattle/skills/port-to-rattle .claude/skills/
+```
+
 For other agents, copy [`skills/port-to-rattle`](skills/port-to-rattle) into the agent's skills
 folder.
 
@@ -54,10 +62,11 @@ Then ask, for example: `Port this project to Rattle`.
 
 ## Scripts
 
-Both work without the skill and have no dependencies.
+All work without the skill and have no dependencies.
 
 | Script | Purpose |
 |---|---|
+| [`scan.py`](skills/port-to-rattle/scripts/scan.py) | Reports blockers, dependencies and where to start, for any project folder |
 | [`compare.py`](skills/port-to-rattle/scripts/compare.py) | Runs the original and the port on the same cases and compares exit code and output |
 | [`audit.py`](skills/port-to-rattle/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
 
@@ -67,7 +76,7 @@ Try the [comparison demo](examples/compare-demo), which needs no Rattle toolchai
 
 - It does not make Rattle run anywhere new: x86-64 Linux only.
 - `compare.py` does not compare files, network traffic or timing.
-- `audit.py` is a text search, so a clean result proves nothing.
+- `scan.py` and `audit.py` are text searches, so a clean result proves nothing.
 
 ## Related work
 
