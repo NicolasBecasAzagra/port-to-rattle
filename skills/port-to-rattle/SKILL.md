@@ -64,7 +64,15 @@ Before porting, write cases as JSON Lines, one per line:
 {"name": "empty input", "args": [], "stdin": ""}
 ```
 
-`stdin_b64` takes binary input instead of `stdin`. Cover empty input, limits of every integer
+Generate them from a description of the inputs, which covers edge values first:
+
+```sh
+echo '{"args": [{"type": "int", "min": 0, "max": 255}]}' > spec.json
+python3 <this skill's folder>/scripts/cases.py spec.json > cases.jsonl
+```
+
+The script's header lists the input types. Add by hand the cases it cannot guess, such as each
+error path. `stdin_b64` takes binary input instead of `stdin`. Cover empty input, limits of every integer
 type, overflow, non-ASCII text, malformed input and every error path. Run the original's own
 tests too and record the result.
 

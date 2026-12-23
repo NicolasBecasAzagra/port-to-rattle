@@ -7,6 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Added
 
+- `cases.py`, to generate comparison inputs.
 - `scan.py`, to report what stands between a project and a port.
 
 ## [0.1.0] - 2026-12-23
