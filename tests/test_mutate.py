@@ -94,7 +94,9 @@ class MutateTest(Project):
         self.assertIn("2/2 changes caught", output)
 
     def test_a_check_that_fails_before_any_change_is_an_error(self):
-        self.assertEqual(self.run_check("assert False")[0], 2)
+        code, output = self.run_check("assert False, 'why it failed'")
+        self.assertEqual(code, 2)
+        self.assertIn("why it failed", output)
 
     def test_a_hanging_check_counts_as_caught(self):
         check = "import time\nif not (sign(1) and not sign(0)): time.sleep(30)"

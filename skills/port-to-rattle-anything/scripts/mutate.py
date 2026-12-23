@@ -19,6 +19,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # Operators are changed only with spaces around them, which leaves generics and `->` alone.
@@ -109,13 +110,13 @@ def mutants(text, suffix):
         yield line, old.strip(), new.strip(), text[: match.start()] + new + text[match.end() :]
 
 
-def passes(command, timeout):
+def passes(command, timeout, output=subprocess.DEVNULL):
     """Run the check. Return None if it timed out."""
     try:
         process = subprocess.Popen(
             command,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.STDOUT,
             start_new_session=True,
         )
     except OSError as error:
@@ -143,8 +144,11 @@ def check_file(path, command, timeout, limit):
     changes = list(mutants(original.decode("utf-8"), path.suffix))[:limit]
     if not changes:
         raise RuntimeError(f"nothing to change in {path}")
-    if not passes(command, timeout):
-        raise RuntimeError("the check fails on the unchanged file")
+    with tempfile.TemporaryFile() as output:
+        if not passes(command, timeout, output):
+            output.seek(0)
+            tail = output.read()[-2000:].decode("utf-8", "replace")
+            raise RuntimeError(f"the check fails on the unchanged file:\n{tail}")
     survivors = []
     timeouts = 0
     # A closed terminal or a dropped connection must restore the file too.

@@ -80,6 +80,12 @@ class CompareTest(unittest.TestCase):
     def test_missing_program_is_an_error(self):
         self.assertEqual(self.compare(ECHO, "no-such-program-here")[0], 2)
 
+    def test_fail_fast_stops_at_the_first_difference(self):
+        self.write({"stdin": "a"}, {"stdin": "b"})
+        code, output = self.compare(ECHO, UPPER, "--fail-fast")
+        self.assertEqual(code, 1)
+        self.assertIn("0/1 cases match", output)
+
     def test_no_cases_is_an_error(self):
         self.cases.write_text("\n")
         self.assertEqual(self.compare(ECHO, ECHO)[0], 2)
