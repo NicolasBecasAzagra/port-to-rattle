@@ -1,10 +1,10 @@
 {
-  "name": "port-to-rattle",
+  "name": "port-to-rattle-anything",
   "version": "0.2.0",
   "description": "Agent skill for porting programs to Anthropic's Rattle: check behavior against the original, then prove contracts. Unofficial.",
   "author": { "name": "NicolasBecasAzagra", "url": "https://github.com/NicolasBecasAzagra" },
-  "homepage": "https://github.com/NicolasBecasAzagra/port-to-rattle",
-  "repository": "https://github.com/NicolasBecasAzagra/port-to-rattle",
+  "homepage": "https://github.com/NicolasBecasAzagra/port-to-rattle-anything",
+  "repository": "https://github.com/NicolasBecasAzagra/port-to-rattle-anything",
   "license": "MIT",
   "keywords": ["rattle", "porting", "migration", "formal-verification", "skill"]
 }

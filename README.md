@@ -1,6 +1,6 @@
-# port-to-rattle
+# port-to-rattle-anything
 
-[![CI](https://github.com/NicolasBecasAzagra/port-to-rattle/actions/workflows/ci.yml/badge.svg)](https://github.com/NicolasBecasAzagra/port-to-rattle/actions/workflows/ci.yml)
+[![CI](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 An agent skill for porting programs to [Rattle](https://github.com/anthropics/rattle), Anthropic's
@@ -13,7 +13,7 @@ Rust-like language with machine-checked proofs.
 Early (0.2.0). The scripts are tested. The skill's guidance is taken from Rattle's
 documentation at commit `3237c14`, and **no port has been built or proved with it yet**. If you
 try it on a real Rattle toolchain, please
-[tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle/issues).
+[tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/issues).
 
 ## Why
 
@@ -35,19 +35,19 @@ So the skill makes the agent check behavior and proof separately and report each
 In Claude Code:
 
 ```text
-/plugin marketplace add NicolasBecasAzagra/port-to-rattle
-/plugin install port-to-rattle@port-to-rattle
+/plugin marketplace add NicolasBecasAzagra/port-to-rattle-anything
+/plugin install port-to-rattle-anything@port-to-rattle-anything
 ```
 
 To add it to one project only, run this from the project's root:
 
 ```sh
-git clone --depth 1 https://github.com/NicolasBecasAzagra/port-to-rattle /tmp/port-to-rattle
+git clone --depth 1 https://github.com/NicolasBecasAzagra/port-to-rattle-anything /tmp/port-to-rattle-anything
 mkdir -p .claude/skills
-cp -R /tmp/port-to-rattle/skills/port-to-rattle .claude/skills/
+cp -R /tmp/port-to-rattle-anything/skills/port-to-rattle-anything .claude/skills/
 ```
 
-For other agents, copy [`skills/port-to-rattle`](skills/port-to-rattle) into the agent's skills
+For other agents, copy [`skills/port-to-rattle-anything`](skills/port-to-rattle-anything) into the agent's skills
 folder.
 
 Then ask, for example: `Port this project to Rattle`.
@@ -66,11 +66,11 @@ All work without the skill and have no dependencies.
 
 | Script | Purpose |
 |---|---|
-| [`scan.py`](skills/port-to-rattle/scripts/scan.py) | Reports blockers, dependencies and where to start, for any project folder |
-| [`cases.py`](skills/port-to-rattle/scripts/cases.py) | Generates inputs for the comparison: edge values first, then seeded random ones |
-| [`compare.py`](skills/port-to-rattle/scripts/compare.py) | Runs the original and the port on the same cases and compares exit code and output |
-| [`mutate.py`](skills/port-to-rattle/scripts/mutate.py) | Breaks the port on purpose and lists the changes that the proofs or cases miss |
-| [`audit.py`](skills/port-to-rattle/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
+| [`scan.py`](skills/port-to-rattle-anything/scripts/scan.py) | Reports blockers, dependencies and where to start, for any project folder |
+| [`cases.py`](skills/port-to-rattle-anything/scripts/cases.py) | Generates inputs for the comparison: edge values first, then seeded random ones |
+| [`compare.py`](skills/port-to-rattle-anything/scripts/compare.py) | Runs the original and the port on the same cases and compares exit code and output |
+| [`mutate.py`](skills/port-to-rattle-anything/scripts/mutate.py) | Breaks the port on purpose and lists the changes that the proofs or cases miss |
+| [`audit.py`](skills/port-to-rattle-anything/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
 
 Try the [comparison demo](examples/compare-demo), which needs no Rattle toolchain.
 

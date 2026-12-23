@@ -1,5 +1,5 @@
 ---
-name: port-to-rattle
+name: port-to-rattle-anything
 description: Port an existing program or library (Rust, C, C++, Python, TypeScript, Go and others) to Anthropic's Rattle language, check that the port behaves like the original, and prove its contracts. Use when the user asks to port, migrate, rewrite or translate code to Rattle, or asks whether a project can be ported to Rattle.
 license: MIT
 ---

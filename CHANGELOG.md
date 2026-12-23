@@ -3,6 +3,12 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- The project, plugin and skill are now called `port-to-rattle-anything`.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
@@ -22,10 +28,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Added
 
-- `port-to-rattle` skill with scope, Rust and other-language references.
+- `port-to-rattle-anything` skill with scope, Rust and other-language references.
 - `compare.py`, to compare a port with the original.
 - `audit.py`, to list disabled proofs and assumptions.
 - Comparison demo, tests and CI.
 
-[0.2.0]: https://github.com/NicolasBecasAzagra/port-to-rattle/releases/tag/v0.2.0
-[0.1.0]: https://github.com/NicolasBecasAzagra/port-to-rattle/releases/tag/v0.1.0
+[0.2.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.2.0
+[0.1.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.1.0

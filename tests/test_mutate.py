@@ -8,7 +8,9 @@ import time
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "skills" / "port-to-rattle" / "scripts"))
+sys.path.insert(
+    0, str(Path(__file__).parent.parent / "skills" / "port-to-rattle-anything" / "scripts")
+)
 
 import mutate
 
