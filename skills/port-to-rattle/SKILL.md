@@ -102,14 +102,29 @@ python3 scripts/compare.py --cases cases.jsonl \
 It compares standard output and the exit code, and standard error with `--stderr`. It does not
 compare files, network traffic or timing. Check those separately if the program uses them.
 
-Fix the port on any difference, never the recorded behavior. Then plant one bug in the port and
-confirm that the comparison fails. Restore it.
+Fix the port on any difference, never the recorded behavior. Then check that the cases can tell
+right from wrong: `mutate.py` breaks the port one change at a time and runs a check on each.
+
+```sh
+python3 <this skill's folder>/scripts/mutate.py path/to/lib.rt -- sh -c \
+  'bazel build //pkg:port && python3 <skill>/scripts/compare.py --cases cases.jsonl \
+   --original "python3 original.py" --port bazel-bin/pkg/port'
+```
+
+Add a case for every change that survives.
 
 ## 6. Add contracts and prove
 
 Add contracts one function at a time, starting where a bug would cost most. Contract what the
 caller relies on, not a restatement of the body. A contract can be too weak and still prove, so
-break the body on purpose and confirm that the build refuses it. Restore it.
+run `mutate.py` with the build alone as the check:
+
+```sh
+python3 <this skill's folder>/scripts/mutate.py path/to/lib.rt -- bazel build //pkg:port
+```
+
+A surviving change is something the contracts allow. Strengthen them, or say so in the report.
+The script skips contract clauses, comments and literals, and restores the file.
 
 Finish with a full `bazel build`, since `.dev` gives no verdict. Then compare again with the
 proved binary, and audit for shortcuts:
