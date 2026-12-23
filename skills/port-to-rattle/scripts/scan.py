@@ -178,7 +178,7 @@ def scan(root):
                     report["dependencies"].append({"name": name, "manifest": relative})
                 continue
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        except (OSError, ValueError, AttributeError, TypeError) as error:
+        except (OSError, ValueError, AttributeError, TypeError, RecursionError) as error:
             report["unread"].append({"path": relative, "reason": str(error)})
             continue
         findings = []
@@ -241,7 +241,8 @@ def markdown(report):
         "This is a text search: it also matches inside strings, and a file with no finding",
         "has not been shown to be portable.",
     ]
-    return "\n".join(out)
+    # A file name may hold bytes that are not valid text.
+    return "\n".join(out).encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def main(argv=None):
