@@ -173,6 +173,7 @@ def main(argv=None):
     parser.add_argument(
         "--shrink", action="store_true", help="reduce the first 3 failing inputs to small ones"
     )
+    parser.add_argument("--fail-fast", action="store_true", help="stop at the first difference")
     options = parser.parse_args(argv)
 
     try:
@@ -193,10 +194,12 @@ def main(argv=None):
             return differences(original, port, options.stderr)
 
         failed = 0
+        tried = 0
         for name, args, stdin, files in cases:
             found = compare_once(args, stdin, files)
             if found is None:
                 raise CompareError(f"original timed out on case {name!r}")
+            tried += 1
             if not found:
                 continue
             failed += 1
@@ -211,11 +214,13 @@ def main(argv=None):
                     return again is not None and {kind for kind, _ in again} == kinds
 
                 print(f"  smallest found: {as_case(*shrink(args, stdin, differs), files)}")
+            if options.fail_fast:
+                break
     except (CompareError, OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    print(f"{len(cases) - failed}/{len(cases)} cases match")
+    print(f"{tried - failed}/{tried} cases match")
     return 1 if failed else 0
 
 
