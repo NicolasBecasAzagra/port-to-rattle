@@ -1,0 +1,17 @@
+name: Port report
+description: Tell us how porting a real project went
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What did you port, and from which language?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What worked, and where was the skill wrong or silent?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Rattle commit

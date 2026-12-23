@@ -1,0 +1,85 @@
+# port-to-rattle
+
+[![CI](https://github.com/NicolasBecasAzagra/port-to-rattle/actions/workflows/ci.yml/badge.svg)](https://github.com/NicolasBecasAzagra/port-to-rattle/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+An agent skill for porting programs to [Rattle](https://github.com/anthropics/rattle), Anthropic's
+Rust-like language with machine-checked proofs.
+
+> Unofficial. Not affiliated with or endorsed by Anthropic.
+
+## Status
+
+Early (0.1.0). The two scripts are tested. The skill's guidance is taken from Rattle's
+documentation at commit `3237c14`, and **no port has been built or proved with it yet**. If you
+try it on a real Rattle toolchain, please
+[tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle/issues).
+
+## Why
+
+A proof shows that code meets its contracts. It does not show that the code does what the
+original did, and Rattle's front end has
+[known bugs that silently miscompile some programs](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
+So the skill makes the agent check behavior and proof separately and report each one.
+
+## What it does
+
+1. Checks for blockers before writing code: platform, dependencies, missing language features.
+2. Records how the original behaves.
+3. Ports module by module, using Rattle's Rust dialect as the first step.
+4. Compares the port with the original.
+5. Adds contracts, proves them and audits for shortcuts.
+
+## Install
+
+In Claude Code:
+
+```text
+/plugin marketplace add NicolasBecasAzagra/port-to-rattle
+/plugin install port-to-rattle@port-to-rattle
+```
+
+For other agents, copy [`skills/port-to-rattle`](skills/port-to-rattle) into the agent's skills
+folder.
+
+Then ask, for example: `Port this project to Rattle`.
+
+## Requirements
+
+- Python 3.10 or newer for the scripts.
+- To build and prove: x86-64 Linux with AVX2 and a built Rattle toolchain. See
+  [Rattle's requirements](https://github.com/anthropics/rattle/blob/main/rattle/README.md#getting-started),
+  which include hours of build time and 32 GiB of memory for a build from source.
+- To write proofs: the `rattle` and `antt` skills that ship with Rattle.
+
+## Scripts
+
+Both work without the skill and have no dependencies.
+
+| Script | Purpose |
+|---|---|
+| [`compare.py`](skills/port-to-rattle/scripts/compare.py) | Runs the original and the port on the same cases and compares exit code and output |
+| [`audit.py`](skills/port-to-rattle/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
+
+Try the [comparison demo](examples/compare-demo), which needs no Rattle toolchain.
+
+## Limits
+
+- It does not make Rattle run anywhere new: x86-64 Linux only.
+- `compare.py` does not compare files, network traffic or timing.
+- `audit.py` is a text search, so a clean result proves nothing.
+
+## Related work
+
+- [rattle-anything](https://github.com/fatihuzuntas/rattle-anything): a CLI that checks ports of
+  single pure functions over unsigned integers, with contract inference.
+- [rust-anything](https://github.com/erkamyaman/rust-anything): the same idea for Rust.
+- [port-to-rust](https://github.com/FaridMahmudlu/port-to-rust): a porting skill for Rust.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
