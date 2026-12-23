@@ -5,6 +5,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 
 ## [Unreleased]
 
+### Added
+
+- `compare.py --files` compares the files each side writes, and `--shrink` reduces failing inputs.
+
 ### Changed
 
 - The project, plugin and skill are now called `port-to-rattle-anything`.

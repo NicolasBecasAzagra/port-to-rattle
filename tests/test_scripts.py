@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import shlex
 import sys
 import tempfile
@@ -94,6 +95,48 @@ class CompareTest(unittest.TestCase):
             with self.subTest(content=content):
                 self.cases.write_bytes(content)
                 self.assertEqual(self.compare(ECHO, ECHO)[0], 2)
+
+
+class FilesAndShrinkTest(unittest.TestCase):
+    setUp = CompareTest.setUp
+    write = CompareTest.write
+    compare = CompareTest.compare
+
+    def writer(self, text):
+        return python(f"open('out.txt', 'w').write(open('in.txt').read() + {text!r})")
+
+    def test_files_written_are_compared(self):
+        self.write({"files": {"in.txt": "a"}})
+        self.assertEqual(self.compare(self.writer("!"), self.writer("!"))[0], 0)
+        code, output = self.compare(self.writer("!"), self.writer("?"))
+        self.assertEqual(code, 1)
+        self.assertIn("file out.txt: b'a!' != b'a?'", output)
+
+    def test_an_extra_file_is_a_difference(self):
+        self.write({"args": []})
+        port = python("open('extra', 'w').close()")
+        self.assertEqual(self.compare(python("pass"), port)[0], 0)
+        self.assertEqual(self.compare(python("pass"), port, "--files")[0], 1)
+
+    def test_a_script_path_still_works_in_the_case_folder(self):
+        script = self.cases.parent / "echo.py"
+        script.write_text("print(open('in.txt').read())")
+        self.write({"files": {"in.txt": "a"}})
+        command = f"{shlex.quote(sys.executable)} {shlex.quote(os.path.relpath(script))}"
+        self.assertEqual(self.compare(command, command)[0], 0)
+
+    def test_files_cannot_leave_the_folder(self):
+        for name in ("../x", "/tmp/x", ""):
+            with self.subTest(name=name):
+                self.write({"files": {name: "a"}})
+                self.assertEqual(self.compare(ECHO, ECHO)[0], 2)
+
+    def test_a_failing_input_is_made_small(self):
+        self.write({"stdin": "aaaaaaaaaaXaaaaaaaaaaaaaaaa"})
+        port = python("import sys; d = sys.stdin.read(); sys.stdout.write(d.replace('X', 'Y'))")
+        code, output = self.compare(ECHO, port, "--shrink")
+        self.assertEqual(code, 1)
+        self.assertIn('smallest found: {"args": [], "stdin": "X"}', output)
 
 
 class AuditTest(unittest.TestCase):
