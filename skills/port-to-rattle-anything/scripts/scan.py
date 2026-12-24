@@ -102,6 +102,7 @@ BLOCKERS = {
         (r"\bsubprocess\b|\bos\.(system|popen|fork|exec\w*|spawn\w*)\b", "starts processes"),
         (r"\bmultiprocessing\b", "starts processes"),
         (r"\bmmap\b", "uses mmap"),
+        (r"\bint\.from_bytes\b|\.to_bytes\(|\bdivmod\(", "may rely on unbounded integers"),
         (r"\bctypes\b|\bcffi\b", "calls C"),
         (r"\b(eval|exec)\s*\(", "runs code at run time"),
     ),
@@ -165,7 +166,8 @@ def manifest_dependencies(path):
                 if table:
                     names.append(table.group(1))
                 continue
-            if re.search(r"\bpath\s*=", line):
+            # A dependency of this project's own folder, or one that is only there on request.
+            if re.search(r"\bpath\s*=|\boptional\s*=\s*true", line):
                 continue
             entry = re.match(r"\s*([\w-]+)\s*(?:\.\w+)?\s*=", line)
             if entry and re.search(r"(?:^|\.)dependencies$", section):
