@@ -7,9 +7,10 @@ Build completed successfully
 418/418 cases match
 0 findings in 2 files
 
-== mutate.py with `bazel build` as the check
-16/18 changes caught
-  The 2 survivors are `<` to `<=` in smaller and larger, which behave the same.
+== mutate.py 0.6.0, --build then compare.py
+23/26 changes caught: 21 by the build, 2 by the check
+  2 survivors are `<` to `<=` in smaller and larger, which behave the same.
+  1 is the exit code for a failed read of standard input, which no case can cause.
 
 == Deliberate breaks by hand, then bazel build
 parse drops the last word:           refused (parse)
