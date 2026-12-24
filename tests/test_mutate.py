@@ -1,5 +1,6 @@
 import contextlib
 import io
+import shlex
 import signal
 import subprocess
 import sys
@@ -56,7 +57,9 @@ class RustLexingTest(unittest.TestCase):
 
     def test_lifetimes_are_not_character_literals(self):
         text = "fn f<'a>(x: &'a u8) -> bool { *x < 2 || '}' == 'b' }\n"
-        self.assertEqual([old for _, old, _, _ in mutate.mutants(text, ".rt")], ["<", "||", "=="])
+        self.assertEqual(
+            [old for _, old, _, _ in mutate.mutants(text, ".rt")], ["<", "2", "||", "=="]
+        )
 
     def test_a_variable_named_like_a_clause_is_not_a_clause(self):
         self.assertEqual(self.changed_lines("if always {\n    a < b\n}\n"), [2])
@@ -80,6 +83,38 @@ class Project(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), self.text.encode())
         self.assertFalse((self.folder / "sign.py.orig").exists())
         return code, output.getvalue()
+
+
+class MoreChangesTest(Project):
+    def test_arithmetic_bit_operators_and_constants_are_changed(self):
+        text = "a = x % 65521\nb = y << 16u32\nc += z * 3\n"
+        changed = [(old, new) for _, old, new, _ in mutate.mutants(text, ".rt")]
+        self.assertEqual(
+            changed,
+            [
+                ("%", "/"),
+                ("65521", "65522"),
+                ("<<", ">>"),
+                ("16", "17"),
+                ("+=", "-="),
+                ("*", "/"),
+                ("3", "4"),
+            ],
+        )
+
+    def test_a_sample_is_spread_over_the_file(self):
+        self.assertEqual(mutate.spread(list(range(10)), 3), [0, 3, 6])
+        self.assertEqual(mutate.spread([1, 2], 9), [1, 2])
+
+    def test_build_and_check_are_counted_apart(self):
+        build = f"{shlex.quote(sys.executable)} -B -c " + shlex.quote(
+            f"import sys; sys.path.insert(0, {str(self.folder)!r}); from sign import sign; "
+            "assert sign(5)"
+        )
+        code, output = self.run_check("assert sign(1) and not sign(0)", "--build", build)
+        self.assertEqual(code, 0, output)
+        self.assertIn("2/2 changes caught: 2 by the check", output)
+        self.assertIn("[2/2]", output)
 
 
 class MutateTest(Project):
