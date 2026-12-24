@@ -188,6 +188,12 @@ the script finds nothing to change in a proved function, break it by hand.
 A surviving change is something the contracts allow. Strengthen them, or say so in the report.
 The script skips contract clauses, comments and literals, and restores the file.
 
+List what the proofs say nothing about, and put it in the report:
+
+```sh
+python3 "$SKILL/scripts/coverage.py" "$RATTLE_REPO/rattle/ports/NAME"
+```
+
 Finish with a full `bazel build`, since `.dev` gives no verdict. Then compare again with the
 proved binary, and audit for shortcuts:
 
@@ -201,7 +207,7 @@ python3 "$SKILL/scripts/audit.py" "$RATTLE_REPO/rattle/ports/NAME"
 |---|---|
 | Build | Built and proved, built without proofs, or **unbuilt** |
 | Behavior | Number of cases, what they cover, any differences |
-| Proof | Functions with contracts and the clauses, and whether the full build passed |
+| Proof | Functions with contracts and the clauses, `coverage.py`'s table, and whether the full build passed |
 | Not covered | Functions without contracts, side effects not compared, cases not tried |
 | Shortcuts | Output of `audit.py` |
 | Preserved bugs | Each one with its location |
