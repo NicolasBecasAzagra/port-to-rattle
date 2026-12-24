@@ -7,6 +7,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Added
 
+- `coverage.py`, a report of which functions the proofs say nothing about.
+- A container image with a ready Rattle toolchain.
 - `docs/field-test.md`, the results of porting four public projects.
 - `examples/field`, those four ports with their originals, licenses and a verification script.
 

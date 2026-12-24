@@ -22,6 +22,9 @@ folder applies to it, not the license of this repository.
 | jsmnc | Positions stay in bounds, errors restore the position, success leaves no token open | The values of the tokens, `count` |
 | adler2rs | Both halves of a sum stay below 65521 | That the result is Adler-32 |
 
+Share of the lines in function bodies that have a contract, from `coverage.py`: levenjs 71%,
+base58py 43%, jsmnc 81%, adler2rs 61%. A contract may still be weak, as the table above says.
+
 The proofs do not show that a port is equivalent to its original.
 
 ## Reproduce
