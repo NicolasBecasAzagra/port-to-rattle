@@ -35,6 +35,6 @@ jobs:
           docker logout ghcr.io
       - name: Prove and compare
         run: >
-          docker run --rm --network=host -v "$PWD:/work:ro" "$IMAGE" bash -c
+          docker run --rm -v "$PWD:/work:ro" "$IMAGE" bash -c
           'set -e; for n in levenjs base58py jsmnc adler2rs; do echo "== $n"; /work/examples/field/verify.sh $n; done;
           echo "== minmax"; /work/examples/minmax/verify.sh'
