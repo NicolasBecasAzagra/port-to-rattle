@@ -13,6 +13,8 @@ ports were rebuilt from copies, compared again and audited.
 "Proved" means that the build passed with the contracts written, and `audit.py` found no disabled
 proofs, axioms or foreign code. The contracts themselves were not reviewed line by line.
 
+The ports, their originals and a script to verify them are in [`examples/field`](../examples/field).
+
 ## What this shows
 
 - Porting and matching the original worked for all four, on the cases tried.
@@ -23,7 +25,6 @@ proofs, axioms or foreign code. The contracts themselves were not reviewed line 
 
 - Go: no Go toolchain on the test machine.
 - Projects with more than a few hundred lines of logic, concurrency or many dependencies.
-- The ports are not published here yet.
 
 ## What it changed
 
