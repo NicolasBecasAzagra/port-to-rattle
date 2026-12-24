@@ -61,6 +61,9 @@ Building the compiler takes hours: 4 to 6 on 12 cores with 32 GiB of memory, and
 with 11 GiB and 32 GiB of swap. Tell the user before starting. The first build of any program also
 proves the standard library, which can take half an hour.
 
+**With the toolchain on another machine**, copy this skill's `scripts` folder and the cases there, and
+run comparisons and mutations there.
+
 **Without a toolchain**, say so. You may still plan and write leaf modules, but skip the comparison
 and the proofs of the port, and report it as **unbuilt**.
 
@@ -90,6 +93,9 @@ cases by hand, for example:
 {"name": "non-ASCII digits", "stdin": "١٢"}
 {"name": "invalid UTF-8", "stdin_b64": "/w=="}
 ```
+
+Also add cases at the sizes where the code changes behavior, such as a block size and one more
+(`sizes` in the specification), and give `alphabet` to text that must be mostly valid.
 
 `stdin_b64` takes binary input instead of `stdin`. Cover empty input, limits of every integer
 type, overflow, non-ASCII text, malformed input and every error path. Run the original's own
@@ -153,15 +159,18 @@ the report, so that the main cases pass. Then check that the cases can tell
 right from wrong: `mutate.py` breaks the port one change at a time and runs a check on each.
 
 ```sh
-python3 "$SKILL/scripts/mutate.py" path/to/main.rt -- sh -c 'BUILD_AND_COMPARE'
+python3 "$SKILL/scripts/mutate.py" path/to/main.rt --sample 40 --build 'BUILD' -- sh -c 'COMPARE'
 ```
 
-where `BUILD_AND_COMPARE` builds the port and runs the comparison with `--fail-fast`, using paths
-that work from the folder you run this in. A few dozen well chosen cases keep it quick. For every
-change that survives, add a case that catches it, or explain why it behaves the same (`<` for `<=`
-in a minimum does).
+`BUILD` builds the port and `COMPARE` runs the comparison with `--fail-fast`, both with paths that
+work from the folder you run this in. The summary says how many changes each one caught. Each
+change takes a full build, often minutes, so sample first and run long passes detached (`tmux`).
+For every change that survives, add a case that catches it, or explain why it behaves the same (`<`
+for `<=` in a minimum does).
 
 ## 6. Add contracts and prove
+
+Read [references/proof-techniques.md](references/proof-techniques.md) before the first contract.
 
 Add contracts one function at a time, starting where a bug would cost most. Keep input and output in
 a small `main` and move parsing and logic into functions without them, which are far easier to prove

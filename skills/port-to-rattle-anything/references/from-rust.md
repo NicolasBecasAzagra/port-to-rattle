@@ -8,7 +8,10 @@ The source is `rattle/tests/dialect/README.md` in `anthropics/rattle`. Read it b
 1. Copy the source. A `.rs` file is in the dialect with no attribute.
 2. Replace Cargo with Bazel: one `rattle_library` or `rattle_binary` rule per crate. Set
    `crate_edition` for an edition older than 2024.
-3. Fix what the build refuses. This first build gives memory safety proofs only.
+3. Fix what the build refuses. This first build gives memory safety proofs only: an overflow or a
+   bad index still panics at run time until the function is `#[total]` or `#[never_panics]`.
+   Keep the module tree when you add a driver: moving a module to be a sibling can make fields
+   private.
 4. Compare with the original.
 5. To add contracts to a file, rename it to `.rt` and add `#![dialect(Rust)]`.
 6. Later, remove the dialect module by module and answer the new goals.

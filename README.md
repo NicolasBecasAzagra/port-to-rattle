@@ -10,7 +10,7 @@ Rust-like language with machine-checked proofs.
 
 ## Status
 
-Early (0.5.0). The scripts are tested, and one small program has been ported, proved and compared on
+Early (0.6.0). The scripts are tested, and one small program has been ported, proved and compared on
 a real toolchain at Rattle commit `3237c14`: see [`examples/minmax`](examples/minmax). Larger ports
 have not been tried. If you try one, please
 [tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/issues).
@@ -79,9 +79,9 @@ All work without the skill and have no dependencies.
 | Script | Purpose |
 |---|---|
 | [`scan.py`](skills/port-to-rattle-anything/scripts/scan.py) | Reports blockers, dependencies, what can be ported now, in what order and what to unblock first |
-| [`cases.py`](skills/port-to-rattle-anything/scripts/cases.py) | Generates inputs for the comparison: edge values first, then seeded random ones |
+| [`cases.py`](skills/port-to-rattle-anything/scripts/cases.py) | Generates inputs for the comparison: edge values first, then seeded random ones, with alphabets, block sizes and several fields |
 | [`compare.py`](skills/port-to-rattle-anything/scripts/compare.py) | Compares exit code, output and written files on the same cases, and shrinks failing inputs |
-| [`mutate.py`](skills/port-to-rattle-anything/scripts/mutate.py) | Breaks the port on purpose and lists the changes that the proofs or cases miss |
+| [`mutate.py`](skills/port-to-rattle-anything/scripts/mutate.py) | Breaks the port on purpose and lists what survives, counting apart what the build and the cases caught |
 | [`audit.py`](skills/port-to-rattle-anything/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
 
 Try the [comparison demo](examples/compare-demo), which needs no Rattle toolchain.
