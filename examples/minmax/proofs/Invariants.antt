@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.minmax.crate.given use largest-given, smallest-given
+from Rattle.minmax.specs use largest_from, smallest_from
+from RattleGenerated.Prelude use List, ℕ, ◌≡◌
+
+abbrev pub smallest {𝓁} : smallest-given {𝓁, _}
+smallest = record {
+  loop-value = λ now. smallest_from now.best now.value-iterator ≡ smallest_from 4294967295 now.values.now;
+}
+
+abbrev pub largest {𝓁} : largest-given {𝓁, _}
+largest = record {
+  loop-value = λ now. largest_from now.best now.value-iterator ≡ largest_from 0 now.values.now;
+}
