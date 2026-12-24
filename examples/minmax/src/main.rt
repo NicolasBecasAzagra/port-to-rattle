@@ -1,0 +1,89 @@
+//! A port of original.py. The dialect keeps arithmetic checked while the contracts are proved.
+
+#![dialect(Rust)]
+
+use std::io::{self, Read};
+use std::process::ExitCode;
+
+#[total]
+pub fn smaller(x: u32, y: u32) -> u32
+    ensures { result ≡ specs.smaller x y }
+{
+    if y < x { y } else { x }
+}
+
+#[total]
+pub fn larger(x: u32, y: u32) -> u32
+    ensures { result ≡ specs.larger x y }
+{
+    if x < y { y } else { x }
+}
+
+/// The smallest of the values, or u32::MAX if there is none.
+#[total]
+pub fn smallest(values: &[u32]) -> u32
+    ensures { result ≡ specs.smallest_from 4294967295 values.now }
+{
+    let mut best = u32::MAX;
+    for &value in values {
+        best = smaller(best, value);
+    }
+    best
+}
+
+/// The largest of the values, or 0 if there is none.
+#[total]
+pub fn largest(values: &[u32]) -> u32
+    ensures { result ≡ specs.largest_from 0 values.now }
+{
+    let mut best = 0u32;
+    for &value in values {
+        best = larger(best, value);
+    }
+    best
+}
+
+/// Python's `bytes.split()` also splits on the vertical tab, unlike `split_ascii_whitespace`.
+fn is_separator(byte: u8) -> bool {
+    byte == b' ' || (byte >= 9 && byte <= 13)
+}
+
+fn main() -> ExitCode {
+    let mut input = Vec::new();
+    if io::stdin().read_to_end(&mut input).is_err() {
+        eprintln!("cannot read input");
+        return ExitCode::from(1u8);
+    }
+    let mut values = Vec::new();
+    let mut in_word = false;
+    let mut word: u64 = 0;
+    let mut index = 0;
+    // One pass beyond the end closes the last word.
+    while index <= input.len() {
+        let byte = if index < input.len() { input[index] } else { b' ' };
+        if is_separator(byte) {
+            if in_word {
+                values.push(word as u32);
+                in_word = false;
+                word = 0;
+            }
+        } else if byte >= b'0' && byte <= b'9' {
+            in_word = true;
+            word = word * 10 + (byte - b'0') as u64;
+            if word > u32::MAX as u64 {
+                eprintln!("bad input");
+                return ExitCode::from(2u8);
+            }
+        } else {
+            eprintln!("bad input");
+            return ExitCode::from(2u8);
+        }
+        index += 1;
+    }
+    if values.is_empty() {
+        println!("empty");
+    } else {
+        println!("min={} max={}", smallest(&values), largest(&values));
+    }
+    ExitCode::from(0u8)
+}
