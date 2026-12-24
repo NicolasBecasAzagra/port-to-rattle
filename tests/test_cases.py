@@ -39,6 +39,19 @@ class CasesTest(unittest.TestCase):
         spec = {"args": [{"type": "choice", "values": ["a", "b"]}]}
         self.assertEqual(len(cases.generate(spec, 50, 0)), 2)
 
+    def test_a_given_alphabet_and_sizes_are_used(self):
+        spec = {"stdin": {"type": "text", "alphabet": "12", "max_len": 3, "sizes": [16]}}
+        found = [c["stdin"] for c in cases.generate(spec, 40, 0)]
+        self.assertIn("1212121212121212", found)
+        self.assertEqual(set("".join(found)), {"1", "2"})
+
+    def test_joined_fields_make_several_inputs_in_one(self):
+        part = {"type": "text", "alphabet": "ab", "max_len": 2}
+        spec = {"stdin": {"type": "join", "parts": [part, part], "sep": "\n"}}
+        found = [c["stdin"] for c in cases.generate(spec, 30, 0)]
+        self.assertTrue(all(c.count("\n") == 1 for c in found))
+        self.assertIn("aa\n", found)
+
     def test_output_is_read_by_compare(self):
         with tempfile.TemporaryDirectory() as folder:
             spec = Path(folder) / "spec.json"
