@@ -34,5 +34,11 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push $IMAGE:3237c14
+          docker history $IMAGE:3237c14
           df -h /
+          # The registry has refused the first manifest of a new package after taking its layers.
+          for attempt in 1 2 3; do
+            docker push $IMAGE:3237c14 && exit 0
+            sleep 60
+          done
+          exit 1
