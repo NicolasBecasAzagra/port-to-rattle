@@ -3,6 +3,13 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- `examples/minmax`, the first port proved on a real Rattle toolchain, with its evidence.
+- Measured build times and working notes in the skill.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
@@ -44,6 +51,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 - `audit.py`, to list disabled proofs and assumptions.
 - Comparison demo, tests and CI.
 
+[0.4.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.4.0
 [0.3.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.3.0
 [0.2.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.2.0
 [0.1.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.1.0
