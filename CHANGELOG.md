@@ -7,6 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Added
 
+- `fuzz.py`, a search for differences guided by the original's behavior.
 - `report.py`, one command that runs every check and writes the evidence.
 - `coverage.py`, a report of which functions the proofs say nothing about.
 - A container image with a ready Rattle toolchain.

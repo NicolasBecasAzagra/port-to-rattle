@@ -153,6 +153,14 @@ side writes with `--files`. Drop `--stderr` only if the user agrees that message
 `--shrink` to get the smallest input that still differs, and debug from that. It does not compare
 network traffic or timing, nor files written outside the case's folder.
 
+When the cases all match, search around them. `fuzz.py` changes the inputs, keeps the ones that
+make the original behave in a new way, and prints a small case for the first difference:
+
+```sh
+python3 "$SKILL/scripts/fuzz.py" --cases cases.jsonl --stderr --runs 5000 \
+  --original "python3 original.py" --port "$RATTLE_REPO/rattle/bazel-bin/ports/NAME/NAME"
+```
+
 Fix the port on any difference, never the recorded behavior. A difference that cannot or should not
 be reproduced needs the user's approval: move its case to `cases-known-diff.jsonl` and list it in
 the report, so that the main cases pass. Then check that the cases can tell
