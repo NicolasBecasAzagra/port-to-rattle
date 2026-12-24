@@ -199,6 +199,7 @@ def project_files(root):
 def scan(root):
     report = {"files": [], "dependencies": [], "unread": []}
     sources = {}
+    modules = {}
     local = set()
     for path in project_files(root):
         language = LANGUAGES.get(path.suffix)
@@ -209,6 +210,11 @@ def scan(root):
             if path.stat().st_size > MAX_BYTES:
                 report["unread"].append({"path": relative, "reason": "larger than 1 MB"})
                 continue
+            if path.name == "go.mod":
+                declared = re.search(r"^module\s+(\S+)", path.read_text("utf-8", "replace"), re.M)
+                if declared:
+                    folder = Path(relative).parent.as_posix()
+                    modules["" if folder == "." else folder] = declared.group(1)
             if path.name == "Cargo.toml":
                 local.add(local_crate(path))
             if path.name in MANIFESTS:
@@ -248,7 +254,7 @@ def scan(root):
         for d in report["dependencies"]
         if not (d["manifest"].endswith("Cargo.toml") and d["name"] in local)
     ]
-    order(report, graph.dependencies(sources))
+    order(report, graph.dependencies(sources, modules))
     return report
 
 

@@ -1,14 +1,15 @@
 """Find which project files each file needs, and order them for porting.
 
 Only imports that name a file of the project are followed: Rust `mod` and `use crate::`, Python
-imports, relative JavaScript and TypeScript imports, and C and C++ quoted includes.
+imports, relative JavaScript and TypeScript imports, C and C++ quoted includes, Go packages of the
+project's own modules and Java classes.
 """
 
 import posixpath
 import re
 
 SCRIPT_ENDINGS = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
-RESOLVED = {"Rust", "Python", "JavaScript", "TypeScript", "C", "C++"}
+RESOLVED = {"Rust", "Python", "JavaScript", "TypeScript", "C", "C++", "Go", "Java"}
 
 RUST_MOD = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", re.M)
 RUST_USE = re.compile(r"\bcrate::(\w+)(?:::(\w+))?(?:::(\w+))?")
@@ -18,8 +19,12 @@ JS_IMPORT = re.compile(r"""(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)['"]
 C_INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"', re.M)
 
 
+GO_IMPORT = re.compile(r'^\s*(?:import\s+)?(?:[\w.]+\s+)?"([^"\s]+)"\s*$', re.M)
+JAVA_IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+(?:\.\*)?)\s*;", re.M)
+
+
 def join(*parts):
-    path = posixpath.normpath(posixpath.join(*[p for p in parts if p]))
+    path = posixpath.normpath(posixpath.join("", *[p for p in parts if p]))
     return "" if path == "." else path
 
 
@@ -106,6 +111,47 @@ def c_targets(path, text, files):
             yield from (stem + ending for ending in (".c", ".cc", ".cpp"))
 
 
+def go_package(folder, files):
+    """Return the files that make up the package in folder."""
+    return [
+        f
+        for f in files
+        if f.endswith(".go") and not f.endswith("_test.go") and posixpath.dirname(f) == folder
+    ]
+
+
+def go_targets(path, text, files, modules):
+    # The files of a package see each other without imports.
+    yield from go_package(posixpath.dirname(path), files)
+    for wanted in GO_IMPORT.findall(text):
+        for root, module in modules.items():
+            if wanted == module or wanted.startswith(module + "/"):
+                yield from go_package(join(root, wanted[len(module) :].lstrip("/")), files)
+
+
+def java_targets(path, text, files):
+    sources = [f for f in files if f.endswith(".java")]
+    for wanted in JAVA_IMPORT.findall(text):
+        parts = wanted.split(".")
+        if parts[-1] == "*":
+            folder = "/".join(parts[:-1])
+            yield from (f for f in sources if f"/{posixpath.dirname(f)}".endswith(f"/{folder}"))
+            continue
+        # A static import names a member after the class.
+        for end in (len(parts), len(parts) - 1):
+            name = "/".join(parts[:end]) + ".java"
+            found = [f for f in sources if f"/{f}".endswith(f"/{name}")]
+            if found:
+                yield from found
+                break
+    # A class of the same package needs no import.
+    for other in sources:
+        name = posixpath.splitext(posixpath.basename(other))[0]
+        near = posixpath.dirname(other) == posixpath.dirname(path)
+        if near and re.search(rf"\b{re.escape(name)}\b", text):
+            yield other
+
+
 FINDERS = {
     "Rust": rust_targets,
     "Python": python_targets,
@@ -113,16 +159,23 @@ FINDERS = {
     "TypeScript": script_targets,
     "C": c_targets,
     "C++": c_targets,
+    "Java": java_targets,
 }
 
 
-def dependencies(sources):
-    """sources maps a path to (language, text without comments). Return path -> needed paths."""
+def dependencies(sources, modules=()):
+    """sources maps a path to (language, text without comments). Return path -> needed paths.
+
+    modules maps the folder of each go.mod to the module path that it declares.
+    """
     files = set(sources)
     graph = {}
     for path, (language, text) in sources.items():
         finder = FINDERS.get(language)
-        found = finder(path, text, files) if finder else ()
+        if language == "Go":
+            found = go_targets(path, text, files, dict(modules))
+        else:
+            found = finder(path, text, files) if finder else ()
         graph[path] = sorted({t for t in found if t in files and t != path})
     return graph
 

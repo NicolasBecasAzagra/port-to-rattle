@@ -106,6 +106,28 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(needs["c/main.c"], ["c/util.c", "c/util.h"])
         self.assertEqual(needs["pkg/a.py"], ["pkg/b.py"])
 
+    def test_go_packages_and_java_classes_are_followed(self):
+        self.write("go.mod", "module example.com/app\n")
+        self.write("main.go", 'package main\nimport (\n\t"fmt"\n\tu "example.com/app/util"\n)\n')
+        self.write("util/a.go", "package util\n")
+        self.write("util/b.go", "package util\n")
+        self.write("util/a_test.go", "package util\n")
+        self.write("src/x/Main.java", "package x;\nimport y.Tool;\nclass Main { Near n; }\n")
+        self.write("src/x/Near.java", "package x;\nclass Near {}\n")
+        self.write("src/y/Tool.java", "package y;\npublic class Tool {}\n")
+        needs = {f["path"]: f["needs"] for f in scan.scan(self.root)["files"]}
+        self.assertEqual(needs["main.go"], ["util/a.go", "util/b.go"])
+        self.assertEqual(needs["util/a.go"], ["util/b.go"])
+        self.assertEqual(needs["util/a_test.go"], ["util/a.go", "util/b.go"])
+        self.assertEqual(needs["src/x/Main.java"], ["src/x/Near.java", "src/y/Tool.java"])
+
+    def test_a_go_package_at_the_root_is_followed(self):
+        self.write("go.mod", "module example.com/app\n")
+        self.write("lib.go", "package app\n")
+        self.write("lib_test.go", 'package app_test\nimport "example.com/app"\n')
+        needs = {f["path"]: f["needs"] for f in scan.scan(self.root)["files"]}
+        self.assertEqual(needs["lib_test.go"], ["lib.go"])
+
     def test_files_that_need_each_other_share_their_blockers(self):
         self.write("a.py", "import b\n")
         self.write("b.py", "import a\nimport mmap\n")
