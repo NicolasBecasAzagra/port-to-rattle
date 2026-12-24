@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use List, [], ℕ, ◌∷◌, ◌+◌, ◌*◌, ◌%◌
+
+-- Textbook Adler-32: two running sums, reduced modulo 65521.
+abbrev pub sum_a : ℕ → List ℕ → ℕ
+sum_a a [] = a
+sum_a a (x ∷ rest) = sum_a (a + x) rest
+
+abbrev pub sum_b : ℕ → ℕ → List ℕ → ℕ
+sum_b a b [] = b
+sum_b a b (x ∷ rest) = sum_b (a + x) (b + (a + x)) rest
+
+abbrev pub checksum_of : List ℕ → ℕ
+checksum_of bytes = (sum_b 1 0 bytes % 65521) * 65536 + sum_a 1 bytes % 65521

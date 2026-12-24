@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.jsmnc.crate.given use
+    any_open-given, close-given, open_container-given, parse-given, parse_primitive-given, parse_string-given
+from Rattle.jsmnc.specs use Closed
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, false, length, true, ℕ, ℤ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from RattleIntegers.Integer use negsuc, pos
+
+abbrev pub parse_primitive {𝓁} : parse_primitive-given {𝓁, _}
+parse_primitive = record {
+  loop-parser = λ now.
+    (now.parser.old.toknext ≡ now.args.parser.old.toknext) × (now.start ≡ now.args.parser.old.pos);
+}
+
+abbrev pub parse_string {𝓁} : parse_string-given {𝓁, _}
+parse_string = record {
+  loop-parser = λ now.
+    (now.parser.old.toknext ≡ now.args.parser.old.toknext) × (now.start ≡ now.args.parser.old.pos)
+    × (now.start < now.parser.old.pos);
+  loop-k = λ now.
+    (now.parser.old.toknext ≡ now.args.parser.old.toknext) × (now.start ≡ now.args.parser.old.pos)
+    × (now.start + 2 < now.parser.old.pos);
+}
+
+abbrev pub close {𝓁} : close-given {𝓁, _}
+close = record {
+  loop-i = λ now.
+    (now.parser.old.toknext ≡ now.args.parser.old.toknext) × (now.parser.old.pos ≡ now.args.parser.old.pos)
+    × (length now.tokens.old ≡ length now.args.tokens.old) × (now.i ≤ length now.tokens.old)
+    × (now.found ≡ true → now.i < length now.tokens.old);
+  loop-j = λ now.
+    (now.parser.old.toknext ≡ now.args.parser.old.toknext) × (now.parser.old.pos ≡ now.args.parser.old.pos)
+    × (length now.tokens.old ≡ length now.args.tokens.old) × (now.j ≤ length now.tokens.old);
+}
+
+abbrev pub open_container {𝓁} : open_container-given {𝓁, _}
+open_container = record {
+  loop-i = λ now.
+    (now.parser.old.toknext ≡ now.args.parser.old.toknext) × (now.parser.old.pos ≡ now.args.parser.old.pos)
+    × (now.i ≤ length now.tokens.now);
+}
+
+abbrev pub any_open {𝓁} : any_open-given {𝓁, _}
+any_open = record {
+  loop-i = λ now.
+    (now.i ≤ length now.tokens.now)
+    × ((j : ℕ) (t : _) → now.i ≤ j → j < now.parser.now.toknext → get_elem? now.tokens.now j ≡ Some t → Closed t);
+}
+
+abbrev pub parse {𝓁} : parse-given {𝓁, _}
+parse = record {
+  loop-parser = λ now.
+    (now.parser.old.toknext ≤ length now.tokens.old) × (length now.tokens.old ≡ length now.args.tokens.old);
+}

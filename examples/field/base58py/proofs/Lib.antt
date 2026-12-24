@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.base58py.crate.needs use mul_add-loop-digit-preserved-goal, mul_add-returns-goal, convert-loop-x-preserved-goal
+from Rattle.base58py.crate.proofs.Facts use byte_mod, quot_bound, quot_byte, step_digits, step_trimmed, step_value
+from Rattle.base58py.specs use all_below, convert_from, flush, step, trimmed, value_be, value_le
+from RattleGenerated.Prelude use List, [], cond, eqb, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use elements
+from std.List use append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+pub mod Facts
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, take_next
+from Rattle.base58py.crate.proofs.Facts use below_at, below_push, bytes_below, symbols_snoc, symbols_step, take_all
+
+pub ruleset default_tactic = (auto, drop_next, take_next, symbols_snoc, below_push, below_at, bytes_below, append_assoc, append-nil, take_all, symbols_step)
+
+-- What one step of the loop keeps, said of plain numbers and lists.
+pub kept : (out left : List ℕ) (src dst c d : ℕ) (rest goal : List ℕ)
+    → 58 ≤ dst → dst ≤ 256 → c < src → left ≡ d ∷ rest → all_below dst left ≡ true
+    → out ++ step src dst c left ≡ goal
+    → ((out ++ [ ((c + d * src) % dst) % (2 ^ 8) ]) ++ step src dst ((c + d * src) / dst) rest ≡ goal)
+      × ((c + d * src) / dst < src)
+      × (all_below dst rest ≡ true)
+kept out left src dst c d rest goal big top carry is_cons below same =
+  let here : all_below dst (d ∷ rest) ≡ true = sym (ap (all_below dst) is_cons) ∙ below in
+  let digit : d < dst = grind in
+  let tail : all_below dst rest ≡ true = grind in
+  let next : (c + d * src) / dst < src = quot_bound c d src dst carry digit in
+  let byte : ((c + d * src) % dst) % (2 ^ 8) ≡ (c + d * src) % dst = byte_mod (c + d * src) dst big top in
+  let joined : (out ++ [ (c + d * src) % dst ]) ++ step src dst ((c + d * src) / dst) rest ≡ goal =
+    append_assoc out [ (c + d * src) % dst ] (step src dst ((c + d * src) / dst) rest)
+      ∙ sym (ap (λ l. out ++ step src dst c l) is_cons) ∙ same in
+  (ap (λ x. (out ++ [ x ]) ++ step src dst ((c + d * src) / dst) rest) byte ∙ joined, next, tail)
+
+pub tail_digits : (out : List ℕ) (dst c : ℕ) → 58 ≤ dst → dst ≤ 256 → c < 256 → ¬ (c ≡ 0) → ¬ (c / dst ≡ 0)
+    → (out ++ [ (c % dst) % (2 ^ 8) ]) ++ [ (c / dst) % (2 ^ 8) ] ≡ out ++ flush dst c
+tail_digits out dst c big top small some more =
+  grind (byte_mod c dst big top, quot_byte c dst big small, append_assoc out [ c % dst ] [ c / dst ])
+
+pub tail_digit : (out : List ℕ) (dst c : ℕ) → 58 ≤ dst → dst ≤ 256 → ¬ (c ≡ 0) → c / dst ≡ 0
+    → out ++ [ (c % dst) % (2 ^ 8) ] ≡ out ++ flush dst c
+tail_digit out dst c big top some none_left = grind (byte_mod c dst big top)
+
+pub tail_none : (out : List ℕ) (dst c : ℕ) → c ≡ 0 → out ≡ out ++ flush dst c
+tail_none out dst c none_left = grind (append-nil)
+
+pub mul_add-loop-digit-preserved {𝓁} : mul_add-loop-digit-preserved-goal {𝓁}
+mul_add-loop-digit-preserved known = grind (kept, known.loop-digit.invariant, known.next.ensures.value)
+
+pub mul_add-returns {𝓁} : mul_add-returns-goal {𝓁}
+mul_add-returns known = grind (tail_digits, tail_digit, tail_none, known.loop-digit.invariant)
+
+pub convert_kept : (src dst x : ℕ) (out rest goal : List ℕ)
+    → 58 ≤ dst → dst ≤ 256 → src ≤ 256
+    → value_be src (value_le dst out) (x ∷ rest) ≡ value_be src 0 goal
+    → all_below dst out ≡ true → trimmed out ≡ true → all_below src (x ∷ rest) ≡ true
+    → convert_from src dst out (x ∷ rest) ≡ convert_from src dst [] goal
+    → (value_be src (value_le dst (step src dst x out)) rest ≡ value_be src 0 goal)
+      × (all_below dst (step src dst x out) ≡ true)
+      × (trimmed (step src dst x out) ≡ true)
+      × (all_below src rest ≡ true)
+      × (convert_from src dst (step src dst x out) rest ≡ convert_from src dst [] goal)
+convert_kept src dst x out rest goal big top small value digits canonical bytes exact =
+  let carry : x < src = grind in
+  let tail : all_below src rest ≡ true = grind in
+  let number : value_le dst (step src dst x out) ≡ x + src * value_le dst out =
+    step_value src dst x out carry digits in
+  let same : value_le dst out * src + x ≡ value_le dst (step src dst x out) = grind (number) in
+  (sym (ap (λ n. value_be src n rest) same) ∙ value,
+   step_digits src dst x out big small carry digits,
+   step_trimmed src dst x out big carry digits canonical,
+   tail,
+   exact)
+
+pub convert-loop-x-preserved {𝓁} : convert-loop-x-preserved-goal {𝓁}
+convert-loop-x-preserved known =
+  let same : known.deref.result.now ≡ known.loop-x.out = known.deref.ensures.value in
+  let cons : known.loop-x.x-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new =
+    grind (known.next.ensures.value) in
+  let value = ap (λ l. value_be known.args.src (value_le known.args.dst known.loop-x.out) l) (sym cons)
+    ∙ known.loop-x.invariant.0 in
+  let bytes = ap (all_below known.args.src) (sym cons) ∙ known.loop-x.invariant.3 in
+  let exact = ap (convert_from known.args.src known.args.dst known.loop-x.out) (sym cons) ∙ known.loop-x.invariant.4 in
+  let kept = convert_kept known.args.src known.args.dst known.in-Some.field-0.now known.loop-x.out known.borrow-next.new
+    known.args.input.now known.requires.0 known.requires.1 known.requires.2 value known.loop-x.invariant.1
+    known.loop-x.invariant.2 bytes exact in
+  let result : known.mul_add-out.result ≡ step known.args.src known.args.dst known.in-Some.field-0.now known.loop-x.out =
+    known.mul_add-out.ensures.value
+      ∙ ap (step known.args.src known.args.dst known.in-Some.field-0.now) same in
+  grind (kept, result)

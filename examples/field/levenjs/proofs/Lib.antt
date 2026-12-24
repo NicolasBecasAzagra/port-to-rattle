@@ -1,0 +1,358 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.levenjs.crate.needs use
+    first_row-loop-index-preserved-goal, full_distance-add-substituted-allowed-goal,
+    full_distance-loop-index-preserved-goal, full_distance-returns-goal, leven-loop-first_length-init-goal,
+    leven-loop-first_length-preserved-goal, leven-loop-start-preserved-goal, leven-returns-clause-exact-goal
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, min, refl, take, true, ℕ, ◌*◌, ◌++◌,
+    ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌, inl, inr, ltb, leb
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_front, at_set_other, at_set_same, at_take, take_next, drop_next
+from native.List use elements, get_elem?, lengths, set
+from native.Nat use mod-eq_of_lt
+from RattleLanguage.Target use address_space
+from std.List use reverse, reverse-append, reverse-cons, reverse_aux
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.levenjs.specs use cell, lev
+
+pub reverse-take-next : (xs : List ℕ) (i x : ℕ) → get_elem? xs i ≡ Some x → reverse (take (i + 1) xs) ≡ x ∷ reverse (take i xs)
+reverse-take-next xs i x found = ap reverse (take_next xs i found) ∙ reverse-append (take i xs) [ x ]
+
+pub lev-empty-right : (a : List ℕ) → lev a [] ≡ length a
+lev-empty-right [] = refl
+lev-empty-right (_ ∷ _) = refl
+
+pub cell-step : (xs ys : List ℕ) (i j x y : ℕ) → get_elem? xs i ≡ Some x → get_elem? ys j ≡ Some y
+    → cell xs ys (i + 1) (j + 1) ≡ min (min (cell xs ys i (j + 1) + 1) (cell xs ys (i + 1) j + 1)) (cell xs ys i j + cond (eqb x y) 0 1)
+cell-step xs ys i j x y fx fy =
+  let left = reverse-take-next xs i x fx in
+  let right = reverse-take-next ys j y fy in
+  ap (λ a. lev a (reverse (take (j + 1) ys))) left
+  ∙ ap (λ b. lev (x ∷ reverse (take i xs)) b) right
+  ∙ ap (λ b. min (min (lev (reverse (take i xs)) b + 1) (lev (x ∷ reverse (take i xs)) (reverse (take j ys)) + 1)) (cell xs ys i j + cond (eqb x y) 0 1)) (sym right)
+  ∙ ap (λ a. min (min (cell xs ys i (j + 1) + 1) (lev a (reverse (take j ys)) + 1)) (cell xs ys i j + cond (eqb x y) 0 1)) (sym left)
+
+pub lev-bound : (a b : List ℕ) → lev a b ≤ length a + length b
+lev-bound [] b = omega
+lev-bound (x ∷ a) [] = omega
+lev-bound (x ∷ a) (y ∷ b) =
+  let smaller = lev-bound a b in
+  grind (smaller)
+
+pub length-take-le : (i : ℕ) (xs : List ℕ) → length (take i xs) ≤ i
+length-take-le zero _ = omega
+length-take-le (suc _) [] = omega
+length-take-le (suc i) (_ ∷ xs) =
+  let rest = length-take-le i xs in
+  grind (rest)
+
+pub lev-within : (a b : List ℕ) (i j : ℕ) → length a ≤ i → length b ≤ j → lev a b ≤ i + j
+lev-within a b i j short-a short-b =
+  let bound = lev-bound a b in
+  omega
+
+pub length-reverse-aux : (xs acc : List ℕ) → length (reverse_aux xs acc) ≡ length xs + length acc
+length-reverse-aux [] acc = omega
+length-reverse-aux (x ∷ xs) acc =
+  let rest = length-reverse-aux xs (x ∷ acc) in
+  grind (rest)
+
+pub reversed-take-short : (i : ℕ) (xs : List ℕ) → length (reverse (take i xs)) ≤ i
+reversed-take-short i xs =
+  let same = length-reverse-aux (take i xs) [] in
+  let short = length-take-le i xs in
+  grind (same, short)
+
+pub cell-bound : (xs ys : List ℕ) (i j : ℕ) → cell xs ys i j ≤ i + j
+cell-bound xs ys i j =
+  lev-within (reverse (take i xs)) (reverse (take j ys)) i j (reversed-take-short i xs) (reversed-take-short j ys)
+
+pub take-length : (xs : List ℕ) → take (length xs) xs ≡ xs
+take-length [] = refl
+take-length (x ∷ xs) = ap (λ t. x ∷ t) (take-length xs)
+
+pub lev-empty : (b : List ℕ) → lev b [] ≡ length b
+lev-empty [] = refl
+lev-empty (_ ∷ _) = refl
+
+pub lev-sym : (a b : List ℕ) → lev a b ≡ lev b a
+lev-sym [] b = sym (lev-empty b)
+lev-sym (x ∷ a) [] = refl
+lev-sym (x ∷ a) (y ∷ b) =
+  let one = lev-sym a (y ∷ b) in
+  let two = lev-sym (x ∷ a) b in
+  let three = lev-sym a b in
+  grind (one, two, three)
+
+pub lev-cons-left : (x : ℕ) (a b : List ℕ) → lev (x ∷ a) b ≤ lev a b + 1
+lev-cons-left x a [] =
+  let e = lev-empty a in
+  grind (e)
+lev-cons-left x a (y ∷ b) = grind
+
+pub lev-grow : (a b : List ℕ) (y : ℕ) → lev a b ≤ lev a (y ∷ b) + 1
+lev-grow [] b y = omega
+lev-grow (x ∷ a) b y =
+  let one = lev-cons-left x a b in
+  let two = lev-grow a b y in
+  grind (one, two)
+
+pub lev-strip : (x : ℕ) (a b : List ℕ) → lev (x ∷ a) (x ∷ b) ≡ lev a b
+lev-strip x a b =
+  let one = lev-grow a b x in
+  let two = lev-grow b a x in
+  let s1 = lev-sym a b in
+  let s2 = lev-sym b (x ∷ a) in
+  grind (one, two, s1, s2)
+
+pub lev-strip-last : (x : ℕ) (a b : List ℕ) → lev (a ++ [ x ]) (b ++ [ x ]) ≡ lev a b
+lev-strip-last x [] [] = lev-strip x [] []
+lev-strip-last x [] (y ∷ b) =
+  let rest = lev-strip-last x [] b in
+  grind (rest, lengths)
+lev-strip-last x (z ∷ a) [] =
+  let rest = lev-strip-last x a [] in
+  let e1 = lev-empty a in
+  let e2 = lev-empty (a ++ [ x ]) in
+  grind (rest, e1, e2, lengths)
+lev-strip-last x (z ∷ a) (y ∷ b) =
+  let one = lev-strip-last x a (y ∷ b) in
+  let two = lev-strip-last x (z ∷ a) b in
+  let three = lev-strip-last x a b in
+  grind (one, two, three)
+
+pub first_row-loop-index-preserved {𝓁} : first_row-loop-index-preserved-goal {𝓁}
+first_row-loop-index-preserved known =
+  let next : (known.loop-index.index + 1) % address_space known.target ≡ known.loop-index.index + 1 =
+    let test = known.loop-index-test.is in
+    let fits = known.ranges.count in
+    mod-eq_of_lt (omega) in
+  let new-row : known.borrow-push.new ≡ known.loop-index.row ++ [ known.loop-index.index + 1 ] = grind (known.push.ensures.value) in
+  let size : length known.borrow-push.new ≡ (known.loop-index.index + 1) % address_space known.target =
+    grind (next, new-row, known.loop-index.invariant.0, lengths) in
+  let cells : (k : ℕ) → k < (known.loop-index.index + 1) % address_space known.target → get_elem? known.borrow-push.new k ≡ Some (k + 1) =
+    λ k below.
+      let cases : (k < known.loop-index.index) ⊎ (k ≡ known.loop-index.index) = grind (next, below) in
+      elim cases
+        [ inl early ↦ grind (new-row, at_front known.loop-index.row [ known.loop-index.index + 1 ] k, known.loop-index.invariant.0, known.loop-index.invariant.1 k early, early)
+        | inr last ↦ grind (new-row, at_back known.loop-index.row [ known.loop-index.index + 1 ] k 0, known.loop-index.invariant.0, last)
+        ] in
+  (size, cells)
+
+pub full_distance-add-substituted-allowed {𝓁} : full_distance-add-substituted-allowed-goal {𝓁}
+full_distance-add-substituted-allowed known over =
+  let bound = cell-bound known.args.first.now known.args.second.now known.loop-index.index known.loop-row_index.row_index in
+  grind (bound, known.loop-index.invariant, known.ranges.first-length, known.ranges.second-length)
+
+pub full_distance-loop-index-preserved {𝓁} : full_distance-loop-index-preserved-goal {𝓁}
+full_distance-loop-index-preserved known =
+  let next : (known.loop-index.index + 1) % address_space known.target ≡ known.loop-index.index + 1 =
+    let test = known.loop-index-test.is in
+    let fits = known.ranges.first-length in
+    mod-eq_of_lt (omega) in
+  let xs = known.args.first.now in
+  let ys = known.args.second.now in
+  let i = known.loop-index.index in
+  let j = known.loop-row_index.row_index in
+  let x = known.element-first.value in
+  let y = known.element-second.value in
+  let step = cell-step xs ys i j x y known.element-first.is known.element-second.is in
+  let old : known.element-value.value ≡ cell xs ys (i + 1) j =
+    grind (known.loop-index.invariant.4 i, known.element-value.is, known.deref.ensures, known.loop-index-test.is, elements) in
+  let cost : known.if-code-first.substituted ≡ cell xs ys i j + cond (eqb x y) 0 1 =
+    elim known.if-code-first.branch
+      [ inl way ↦ grind (way.if-code-first.is, way.substituted-is, known.loop-index.invariant.1)
+      | inr way ↦ grind (way.if-code-first.is, way.substituted-is, way.substituted, known.loop-index.invariant.1)
+      ] in
+  let least : known.if-temporary-current.value ≡ min (min (cell xs ys i (j + 1) + 1) (cell xs ys (i + 1) j + 1)) (cell xs ys i j + cond (eqb x y) 0 1) =
+    elim known.if-temporary-current.branch
+      [ inl way ↦
+          elim way.if-substituted-current.branch
+            [ inl more ↦ grind (more.if-substituted-current.is, more.value-is, way.value-is, way.if-temporary-current.is, old, cost, known.loop-index.invariant.2)
+            | inr more ↦ grind (more.if-substituted-current.is, more.value-is, way.value-is, way.if-temporary-current.is, old, cost, known.loop-index.invariant.2)
+            ]
+      | inr way ↦
+          elim way.if-substituted-temporary.branch
+            [ inl more ↦ grind (more.if-substituted-temporary.is, more.value-is, way.value-is, way.if-temporary-current.is, old, cost, known.loop-index.invariant.2)
+            | inr more ↦ grind (more.if-substituted-temporary.is, more.value-is, way.value-is, way.if-temporary-current.is, old, cost, known.loop-index.invariant.2)
+            ]
+      ] in
+  let new : known.if-temporary-current.value ≡ cell xs ys (i + 1) (j + 1) = least ∙ sym step in
+  let row = known.loop-index.row in
+  let value = known.if-temporary-current.value in
+  let written : known.borrow-deref_mut.new ≡ set row i value =
+    grind (known.end-value, known.deref_mut.ensures, elements) in
+  let size : length known.borrow-deref_mut.new ≡ length xs =
+    grind (written, known.loop-index.invariant.0, lengths) in
+  let inside : i < length row = grind (known.loop-index-test.is, known.loop-index.invariant.0, known.len-3.ensures) in
+  let diagonal : known.element-value.value ≡ cell xs ys ((i + 1) % address_space known.target) j = grind (next, old) in
+  let current : value ≡ cell xs ys ((i + 1) % address_space known.target) (j + 1) = grind (next, new) in
+  let done : (k : ℕ) → k < (i + 1) % address_space known.target → get_elem? known.borrow-deref_mut.new k ≡ Some (cell xs ys (k + 1) (j + 1)) =
+    λ k below.
+      let cases : (k < i) ⊎ (k ≡ i) = grind (next, below) in
+      elim cases
+        [ inl early ↦ grind (written, at_set_other, known.loop-index.invariant.3 k early, early)
+        | inr last ↦ grind (written, at_set_same, inside, new, last)
+        ] in
+  let rest : (k : ℕ) → (i + 1) % address_space known.target ≤ k → k < length xs → get_elem? known.borrow-deref_mut.new k ≡ Some (cell xs ys (k + 1) j) =
+    λ k from-here below.
+      let after : i < k = grind (next, from-here) in
+      let still : i ≤ k = omega in
+      grind (written, at_set_other, known.loop-index.invariant.4 k still below, after)
+  in
+  (size, diagonal, current, done, rest)
+
+pub full_distance-returns {𝓁} : full_distance-returns-goal {𝓁}
+full_distance-returns known =
+  let done : known.loop-row_index.current ≡ cell known.args.first.now known.args.second.now (length known.args.first.now) (length known.args.second.now) =
+    grind (known.loop-row_index.invariant.2, known.loop-row_index-test.is, known.requires, known.len-2.ensures) in
+  done ∙ ap (λ a. lev (reverse a) (reverse (take (length known.args.second.now) known.args.second.now))) (take-length known.args.first.now)
+    ∙ ap (λ b. lev (reverse known.args.first.now) (reverse b)) (take-length known.args.second.now)
+
+pub reverse-take-pred : (xs : List ℕ) (n m x : ℕ) → n ≡ m + 1 → get_elem? xs m ≡ Some x → reverse (take n xs) ≡ x ∷ reverse (take m xs)
+reverse-take-pred xs n m x next found = ap (λ k. reverse (take k xs)) next ∙ reverse-take-next xs m x found
+
+pub reverse-drop-next : (xs : List ℕ) (n s x : ℕ) → s < n → get_elem? xs s ≡ Some x
+    → reverse (drop s (take n xs)) ≡ reverse (drop (s + 1) (take n xs)) ++ [ x ]
+reverse-drop-next xs n s x below found =
+  let inside : get_elem? (take n xs) s ≡ Some x = at_take xs n s below ∙ found in
+  ap reverse (drop_next (take n xs) s inside) ∙ reverse-cons x (drop (s + 1) (take n xs))
+
+pub drop-take-all : (n : ℕ) (xs : List ℕ) → drop n (take n xs) ≡ []
+drop-take-all zero xs = refl
+drop-take-all (suc n) [] = refl
+drop-take-all (suc n) (x ∷ xs) = drop-take-all n xs
+
+pub length-dropped : (i n k : ℕ) (xs : List ℕ) → i + n ≡ k → k ≤ length xs → length (reverse (drop i (take k xs))) ≡ n
+length-dropped i n k xs whole fits =
+  let same = length-reverse-aux (drop i (take k xs)) [] in
+  grind (same, lengths)
+
+pub leven-loop-first_length-init {𝓁} : leven-loop-first_length-init-goal {𝓁}
+leven-loop-first_length-init known =
+  let f = known.if-len-len.first.now in
+  let g = known.if-len-len.second.now in
+  let m : known.len-first_length.result ≡ length f = grind (known.len-first_length.ensures) in
+  let n : known.len-second_length.result ≡ length g = grind (known.len-second_length.ensures) in
+  let order : known.len-first_length.result ≤ known.len-second_length.result =
+    elim known.if-len-len.branch
+      [ inl way ↦ grind (way.if-len-len.is, way.first-is, way.second-is, m, n, known.len, known.len-2)
+      | inr way ↦ grind (way.if-len-len.is, way.first-is, way.second-is, m, n, known.len, known.len-2)
+      ] in
+  let all-f : take known.len-first_length.result f ≡ f = ap (λ k. take k f) m ∙ take-length f in
+  let all-g : take known.len-second_length.result g ≡ g = ap (λ k. take k g) n ∙ take-length g in
+  let same = ap (λ a. lev (reverse a) (reverse (take known.len-second_length.result g))) all-f ∙ ap (λ b. lev (reverse f) (reverse b)) all-g in
+  let in-f : known.len-first_length.result ≤ length f = grind (m) in
+  let in-g : known.len-second_length.result ≤ length g = grind (n) in
+  (order, in-f, in-g, same)
+
+pub leven-loop-first_length-preserved {𝓁} : leven-loop-first_length-preserved-goal {𝓁}
+leven-loop-first_length-preserved known =
+  let f = known.if-len-len.first.now in
+  let g = known.if-len-len.second.now in
+  let fl = known.loop-first_length.first_length in
+  let sl = known.loop-first_length.second_length in
+  let p = known.first_length.result in
+  let q = known.second_length.result in
+  let x = known.element-first.value in
+  let next-f : fl ≡ p + 1 = grind (known.first_length.is, known.sub.passed) in
+  let next-g : sl ≡ q + 1 = grind (known.second_length.is, known.sub-then-first_length-gt0.passed) in
+  let at-f : get_elem? f p ≡ Some x = grind (known.element-first.is, known.first_length.is) in
+  let at-g : get_elem? g q ≡ Some x = grind (known.element-second.is, known.second_length.is, known.if-first-second.is) in
+  let left = reverse-take-pred f fl p x next-f at-f in
+  let right = reverse-take-pred g sl q x next-g at-g in
+  let same : lev (reverse (take p f)) (reverse (take q g)) ≡ lev (reverse f) (reverse g) =
+    sym (lev-strip x (reverse (take p f)) (reverse (take q g)))
+    ∙ ap (λ a. lev a (x ∷ reverse (take q g))) (sym left)
+    ∙ ap (λ b. lev (reverse (take fl f)) b) (sym right)
+    ∙ known.loop-first_length.invariant.3 in
+  let order : p ≤ q = grind (next-f, next-g, known.loop-first_length.invariant.0) in
+  let in-f : p ≤ length f = grind (next-f, known.loop-first_length.invariant.1) in
+  let in-g : q ≤ length g = grind (next-g, known.loop-first_length.invariant.2) in
+  (order, in-f, in-g, same)
+
+pub leven-loop-start-preserved {𝓁} : leven-loop-start-preserved-goal {𝓁}
+leven-loop-start-preserved known =
+  let f = known.if-len-len.first.now in
+  let g = known.if-len-len.second.now in
+  let fl = known.loop-first_length.first_length in
+  let sl = known.loop-first_length.second_length in
+  let i = known.loop-start.start in
+  let x = known.element-first.value in
+  let next : known.start.result ≡ i + 1 = grind (known.start.is) in
+  let below : i < fl = grind (known.if-start-first_length.is) in
+  let below-g : i < sl = grind (below, known.loop-first_length.invariant.0) in
+  let at-g : get_elem? g i ≡ Some x = grind (known.element-second.is, known.if-first-second-then-start-first_length.is) in
+  let left = reverse-drop-next f fl i x below known.element-first.is in
+  let right = reverse-drop-next g sl i x below-g at-g in
+  let a = reverse (drop (i + 1) (take fl f)) in
+  let b = reverse (drop (i + 1) (take sl g)) in
+  let same : lev a b ≡ lev (reverse f) (reverse g) =
+    sym (lev-strip-last x a b)
+    ∙ ap (λ u. lev u (b ++ [ x ])) (sym left)
+    ∙ ap (λ v. lev (reverse (drop i (take fl f))) v) (sym right)
+    ∙ known.loop-start.invariant.1 in
+  let inside : known.start.result ≤ fl = grind (next, below) in
+  let moved : lev (reverse (drop known.start.result (take fl f))) (reverse (drop known.start.result (take sl g))) ≡ lev (reverse f) (reverse g) =
+    ap (λ k. lev (reverse (drop k (take fl f))) (reverse (drop k (take sl g)))) next ∙ same in
+  (inside, moved)
+
+pub leven-returns-clause-exact {𝓁} : leven-returns-clause-exact-goal {𝓁}
+leven-returns-clause-exact known is-none =
+  let f = known.if-len-len.first.now in
+  let g = known.if-len-len.second.now in
+  let fl = known.loop-first_length.first_length in
+  let sl = known.loop-first_length.second_length in
+  let i = known.loop-start.start in
+  let m = known.first_length.result in
+  let n = known.second_length.result in
+  let goal = lev (reverse known.args.first.now) (reverse known.args.second.now) in
+  let swapped : lev (reverse f) (reverse g) ≡ goal =
+    elim known.if-len-len.branch
+      [ inl way ↦
+          let a : f ≡ known.args.second.now = ap (λ s. s.now) way.first-is in
+          let b : g ≡ known.args.first.now = ap (λ s. s.now) way.second-is in
+          ap (λ u. lev (reverse u) (reverse g)) a
+          ∙ ap (λ v. lev (reverse known.args.second.now) (reverse v)) b
+          ∙ lev-sym (reverse known.args.second.now) (reverse known.args.first.now)
+      | inr way ↦
+          let a : f ≡ known.args.first.now = ap (λ s. s.now) way.first-is in
+          let b : g ≡ known.args.second.now = ap (λ s. s.now) way.second-is in
+          ap (λ u. lev (reverse u) (reverse g)) a ∙ ap (λ v. lev (reverse known.args.first.now) (reverse v)) b
+      ] in
+  let trimmed : lev (reverse (drop i (take fl f))) (reverse (drop i (take sl g))) ≡ goal =
+    known.loop-start.invariant.1 ∙ swapped in
+  let whole-f : i + m ≡ fl = grind (known.first_length.is, known.loop-start.invariant.0) in
+  let whole-g : i + n ≡ sl = grind (known.second_length.is, known.loop-start.invariant.0, known.loop-first_length.invariant.0) in
+  elim known.match-max_distance.branch
+    [ inl way ↦
+        elim way.if-first_length-eq0.branch
+          [ inl empty ↦
+              let zero-m : m ≡ 0 = empty.if-first_length-eq0.is in
+              let at-end : i ≡ fl = grind (whole-f, zero-m) in
+              let nothing : drop i (take fl f) ≡ [] =
+                ap (λ k. drop k (take fl f)) at-end ∙ drop-take-all fl f in
+              let size : length (reverse (drop i (take sl g))) ≡ n =
+                length-dropped i n sl g whole-g known.loop-first_length.invariant.2 in
+              let short : n ≡ lev (reverse (drop i (take fl f))) (reverse (drop i (take sl g))) =
+                sym size ∙ ap (λ u. lev (reverse u) (reverse (drop i (take sl g)))) (sym nothing) in
+              let is-n : known.match-max_distance.value ≡ n = grind (way.value-is, empty.value-is) in
+              is-n ∙ short ∙ trimmed
+          | inr some ↦
+              let short : known.checked_subslice-short.result.now ≡ drop i (take fl f) =
+                known.checked_subslice-short.ensures.picks ∙ ap (λ k. drop i (take k f)) whole-f in
+              let long : known.checked_subslice-long.result.now ≡ drop i (take sl g) =
+                known.checked_subslice-long.ensures.picks ∙ ap (λ k. drop i (take k g)) whole-g in
+              let value : known.match-max_distance.value ≡ some.full_distance.result = grind (way.value-is, some.value-is) in
+              value ∙ some.full_distance.ensures.value
+              ∙ ap (λ u. lev (reverse u) (reverse known.checked_subslice-long.result.now)) short
+              ∙ ap (λ v. lev (reverse (drop i (take fl f))) (reverse v)) long ∙ trimmed
+          ]
+    | inr way ↦ grind (way.in-Some.is, is-none)
+    ]
+
+pub ruleset default_tactic = (auto)

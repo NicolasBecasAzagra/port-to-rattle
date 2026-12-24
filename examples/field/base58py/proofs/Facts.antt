@@ -1,0 +1,169 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, drop, length, take, [], cond, eqb, false, leb, ltb, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌^◌, ◌++◌,
+    ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌||◌
+from Rattle.base58py.specs use symbol, symbols, all_below, convert_from, flush, step, trimmed, value_be, value_le
+from Rattle.core.specs.Lemmas.Auto use auto
+from native.List use get_elem?
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+from std.List use append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+pub small_quot : (n d k : ℕ) → n < k * d → n / d < k
+small_quot n d k below = grind
+
+pub two_digits : (dst q r : ℕ) → value_le dst (cond (eqb q 0) [ r ] (r ∷ [ q ])) ≡ r + dst * q
+two_digits dst zero r = grind
+two_digits dst (suc q) r = grind
+
+pub flush_value : (dst c : ℕ) → value_le dst (flush dst c) ≡ c
+flush_value dst zero = grind
+flush_value dst (suc n) = grind (two_digits dst (suc n / dst) (suc n % dst))
+
+pub mul_le : (a b k : ℕ) → a ≤ b → a * k ≤ b * k
+mul_le zero b k le = grind
+mul_le (suc a) zero k le = grind
+mul_le (suc a) (suc b) k le =
+  let less : a ≤ b = omega in
+  grind (mul_le a b k less)
+
+pub sum_bound : (c d src dst : ℕ) → c < src → d < dst → c + d * src < src * dst
+sum_bound c d src dst carry digit =
+  let le : d + 1 ≤ dst = omega in
+  grind (mul_le (d + 1) dst src le)
+
+pub quot_bound : (c d src dst : ℕ) → c < src → d < dst → (c + d * src) / dst < src
+quot_bound c d src dst carry digit = small_quot (c + d * src) dst src (sum_bound c d src dst carry digit)
+
+pub step_value : (src dst c : ℕ) (ds : List ℕ) → c < src → all_below dst ds ≡ true
+    → value_le dst (step src dst c ds) ≡ c + src * value_le dst ds
+step_value src dst c [] carry below = grind (flush_value dst c)
+step_value src dst c (d ∷ ds) carry below =
+  let digit : d < dst = grind in
+  let rest : all_below dst ds ≡ true = grind in
+  let next : (c + d * src) / dst < src = quot_bound c d src dst carry digit in
+  grind (step_value src dst ((c + d * src) / dst) ds next rest)
+
+pub byte_mod : (n dst : ℕ) → 58 ≤ dst → dst ≤ 256 → (n % dst) % (2 ^ 8) ≡ n % dst
+byte_mod n dst big top =
+  let below : n % dst < dst = grind in
+  let small : n % dst < 2 ^ 8 = omega in
+  grind
+
+pub quot_byte : (c dst : ℕ) → 58 ≤ dst → c < 256 → (c / dst) % (2 ^ 8) ≡ c / dst
+quot_byte c dst big small =
+  let wide : c < 256 * dst = omega in
+  let below : c / dst < 256 = small_quot c dst 256 wide in
+  let fits : c / dst < 2 ^ 8 = omega in
+  grind
+
+pub two_below : (dst q r : ℕ) → r < dst → q < dst → all_below dst (cond (eqb q 0) [ r ] (r ∷ [ q ])) ≡ true
+two_below dst zero r low top = grind
+two_below dst (suc q) r low top = grind
+
+pub flush_digits : (dst c : ℕ) → 58 ≤ dst → c < 256 → all_below dst (flush dst c) ≡ true
+flush_digits dst zero big small = grind
+flush_digits dst (suc n) big small =
+  let wide : suc n < 256 * dst = omega in
+  let high : suc n / dst < 256 = small_quot (suc n) dst 256 wide in
+  let low : suc n % dst < dst = grind in
+  let five : suc n < 5 * dst = omega in
+  let few : suc n / dst < 5 = small_quot (suc n) dst 5 five in
+  let top : suc n / dst < dst = omega in
+  grind (two_below dst (suc n / dst) (suc n % dst) low top)
+
+pub step_digits : (src dst c : ℕ) (ds : List ℕ) → 58 ≤ dst → src ≤ 256 → c < src → all_below dst ds ≡ true
+    → all_below dst (step src dst c ds) ≡ true
+step_digits src dst c [] big small carry below =
+  let byte : c < 256 = omega in
+  grind (flush_digits dst c big byte)
+step_digits src dst c (d ∷ ds) big small carry below =
+  let digit : d < dst = grind in
+  let rest : all_below dst ds ≡ true = grind in
+  let next : (c + d * src) / dst < src = quot_bound c d src dst carry digit in
+  let low : (c + d * src) % dst < dst = grind in
+  grind (step_digits src dst ((c + d * src) / dst) ds big small next rest)
+
+pub two_trimmed : (q r : ℕ) → (q ≡ 0 → 0 < r) → trimmed (cond (eqb q 0) [ r ] (r ∷ [ q ])) ≡ true
+two_trimmed zero r positive =
+  let p : 0 < r = positive (λ i. 0) in
+  grind
+two_trimmed (suc q) r positive = grind
+
+pub flush_trimmed : (dst c : ℕ) → 58 ≤ dst → trimmed (flush dst c) ≡ true
+flush_trimmed dst zero big = grind
+flush_trimmed dst (suc n) big = grind (two_trimmed (suc n / dst) (suc n % dst))
+
+pub trimmed_cons : (h : ℕ) (l : List ℕ) → trimmed l ≡ true → (l ≡ [] → 0 < h) → trimmed (h ∷ l) ≡ true
+trimmed_cons h [] ok positive =
+  let p : 0 < h = positive (λ i. []) in
+  grind
+trimmed_cons h (e ∷ rest) ok positive = grind
+
+pub over_flush : (dst q r : ℕ) → 58 ≤ dst → (q ≡ 0 → 0 < r) → trimmed (r ∷ flush dst q) ≡ true
+over_flush dst zero r big positive =
+  let p : 0 < r = positive (λ i. 0) in
+  grind
+over_flush dst (suc q) r big positive =
+  let tail : trimmed (flush dst (suc q)) ≡ true = flush_trimmed dst (suc q) big in
+  grind (trimmed_cons, tail)
+
+pub head_flush : (dst s : ℕ) → 58 ≤ dst → 0 < s → trimmed (s % dst ∷ flush dst (s / dst)) ≡ true
+head_flush dst s big positive =
+  let low : s / dst ≡ 0 → 0 < s % dst = λ zero_quot. grind in
+  over_flush dst (s / dst) (s % dst) big low
+
+pub step_trimmed : (src dst c : ℕ) (ds : List ℕ) → 58 ≤ dst → c < src → all_below dst ds ≡ true → trimmed ds ≡ true
+    → trimmed (step src dst c ds) ≡ true
+step_trimmed src dst c [] big carry below ok = grind (flush_trimmed dst c)
+step_trimmed src dst c (d ∷ []) big carry below ok =
+  let digit : 0 < d = grind in
+  let one : 1 ≤ d = omega in
+  let wide : 1 * src ≤ d * src = mul_le 1 d src one in
+  let positive : 0 < c + d * src = omega in
+  grind (head_flush dst (c + d * src) big positive)
+step_trimmed src dst c (d ∷ e ∷ ds) big carry below ok =
+  let digit : d < dst = grind in
+  let rest : all_below dst (e ∷ ds) ≡ true = grind in
+  let next : (c + d * src) / dst < src = quot_bound c d src dst carry digit in
+  let tail : trimmed (e ∷ ds) ≡ true = grind in
+  let ih = step_trimmed src dst ((c + d * src) / dst) (e ∷ ds) big next rest tail in
+  grind (trimmed_cons, ih)
+
+pub below_push : (b d : ℕ) (xs : List ℕ) → all_below b xs ≡ true → d < b → all_below b (xs ++ [ d ]) ≡ true
+below_push b d [] ok low = grind
+below_push b d (x ∷ xs) ok low =
+  let head : x < b = grind in
+  let tail : all_below b xs ≡ true = grind in
+  grind (below_push b d xs tail low)
+
+pub below_at : (b : ℕ) (xs : List ℕ) (i d : ℕ) → all_below b xs ≡ true → get_elem? xs i ≡ Some d → d < b
+below_at b [] i d ok found = grind
+below_at b (x ∷ xs) zero d ok found = grind
+below_at b (x ∷ xs) (suc i) d ok found =
+  let tail : all_below b xs ≡ true = grind in
+  let next : get_elem? xs i ≡ Some d = grind in
+  below_at b xs i d tail next
+
+pub bytes_below : (xs : List ℕ) → ((i x : ℕ) → get_elem? xs i ≡ Some x → x < 256) → all_below 256 xs ≡ true
+bytes_below [] each = grind
+bytes_below (x ∷ xs) each =
+  let head : x < 256 = each 0 x (λ i. Some x) in
+  let tail : all_below 256 xs ≡ true = bytes_below xs (λ i y found. each (suc i) y found) in
+  grind
+
+pub symbols_snoc : (xs : List ℕ) (d : ℕ) → symbols (xs ++ [ d ]) ≡ symbol d ∷ symbols xs
+symbols_snoc [] d = grind
+symbols_snoc (x ∷ xs) d = grind (symbols_snoc xs d)
+
+pub take_all : (xs : List ℕ) → take (length xs) xs ≡ xs
+take_all [] = grind
+take_all (x ∷ xs) = grind (take_all xs)
+
+pub symbols_step : (out xs goal : List ℕ) (j k d : ℕ) → j ≡ k + 1 → get_elem? xs k ≡ Some d
+    → out ++ symbols (take j xs) ≡ goal → (out ++ [ symbol d ]) ++ symbols (take k xs) ≡ goal
+symbols_step out xs goal j k d is_next found same =
+  let split : take j xs ≡ take k xs ++ [ d ] = ap (λ n. take n xs) is_next ∙ take_next xs k found in
+  let cons : symbols (take j xs) ≡ symbol d ∷ symbols (take k xs) =
+    ap symbols split ∙ symbols_snoc (take k xs) d in
+  append_assoc out [ symbol d ] (symbols (take k xs)) ∙ sym (ap (λ l. out ++ l) cons) ∙ same

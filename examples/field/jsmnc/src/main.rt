@@ -1,0 +1,320 @@
+//! A port of jsmn.h (default configuration) with a small command line driver.
+
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+ghost { from RattleIntegers.Integer use negsuc, pos };
+
+ghost { from native.List use get_elem? };
+
+use std::env;
+use std::io::{self, Read};
+use std::process::ExitCode;
+
+pub const OBJECT: u8 = 1;
+pub const ARRAY: u8 = 2;
+pub const STRING: u8 = 4;
+pub const PRIMITIVE: u8 = 8;
+
+pub const ERROR_NOMEM: i32 = -1;
+pub const ERROR_INVAL: i32 = -2;
+pub const ERROR_PART: i32 = -3;
+
+#[derive(Clone, Copy)]
+pub struct Token {
+    pub kind: u8,
+    pub start: i32,
+    pub end: i32,
+    pub size: i32,
+}
+
+pub struct Parser {
+    pub pos: u32,
+    pub toknext: u32,
+    pub toksuper: i32,
+}
+
+pub fn init() -> Parser
+    ensures { (result.pos ≡ 0) × (result.toknext ≡ 0) × (result.toksuper ≡ negsuc 0) }
+{
+    Parser { pos: 0, toknext: 0, toksuper: -1 }
+}
+
+fn alloc_token(parser: &mut Parser, tokens: &mut [Token]) -> Option<usize>
+    requires { parser.old.toknext ≤ length tokens.old }
+    ensures len { length tokens.new ≡ length tokens.old }
+    ensures bound { parser.new.toknext ≤ length tokens.new }
+    ensures pos_same { parser.new.pos ≡ parser.old.pos }
+    ensures full { result ≡ None → parser.new.toknext ≡ parser.old.toknext }
+    ensures index { (i : ℕ) → result ≡ Some i → (i ≡ parser.old.toknext) × (i < length tokens.new) }
+{
+    if parser.toknext as usize >= tokens.len() {
+        return None;
+    }
+    let i = parser.toknext as usize;
+    parser.toknext += 1;
+    tokens[i].start = -1;
+    tokens[i].end = -1;
+    tokens[i].size = 0;
+    Some(i)
+}
+
+fn fill_token(token: &mut Token, kind: u8, start: i32, end: i32) {
+    token.kind = kind;
+    token.start = start;
+    token.end = end;
+    token.size = 0;
+}
+
+fn parse_primitive(parser: &mut Parser, js: &[u8], tokens: &mut [Token], store: bool) -> i32
+    requires at_start { parser.old.pos < length js.now }
+    requires { parser.old.toknext ≤ length tokens.old }
+    ensures len { length tokens.new ≡ length tokens.old }
+    ensures bound { parser.new.toknext ≤ length tokens.new }
+    ensures restored { (k : ℕ) → result ≡ negsuc k → parser.new.pos ≡ parser.old.pos }
+{
+    let start = parser.pos;
+    while (parser.pos as usize) < js.len() && js[parser.pos as usize] != 0 {
+        let c = js[parser.pos as usize];
+        if c == b':' || c == b'\t' || c == b'\r' || c == b'\n' || c == b' ' || c == b',' || c == b']' || c == b'}' {
+            break;
+        }
+        if c < 32 || c >= 127 {
+            parser.pos = start;
+            return ERROR_INVAL;
+        }
+        parser.pos += 1;
+    }
+    if !store {
+        parser.pos -= 1;
+        return 0;
+    }
+    let Some(i) = alloc_token(parser, tokens) else {
+        parser.pos = start;
+        return ERROR_NOMEM;
+    };
+    fill_token(&mut tokens[i], PRIMITIVE, start as i32, parser.pos as i32);
+    parser.pos -= 1;
+    0
+}
+
+fn parse_string(parser: &mut Parser, js: &[u8], tokens: &mut [Token], store: bool) -> i32
+    requires at_start { parser.old.pos < length js.now }
+    requires { parser.old.toknext ≤ length tokens.old }
+    ensures len { length tokens.new ≡ length tokens.old }
+    ensures bound { parser.new.toknext ≤ length tokens.new }
+    ensures restored { (k : ℕ) → result ≡ negsuc k → parser.new.pos ≡ parser.old.pos }
+    ensures closing_quote { result ≡ pos 0 → (parser.old.pos < parser.new.pos) × (get_elem? js.now parser.new.pos ≡ Some 34) }
+{
+    let start = parser.pos;
+    parser.pos += 1;
+    while (parser.pos as usize) < js.len() && js[parser.pos as usize] != 0 {
+        let c = js[parser.pos as usize];
+        if c == b'"' {
+            if !store {
+                return 0;
+            }
+            let Some(i) = alloc_token(parser, tokens) else {
+                parser.pos = start;
+                return ERROR_NOMEM;
+            };
+            fill_token(&mut tokens[i], STRING, start as i32 + 1, parser.pos as i32);
+            return 0;
+        }
+        if c == b'\\' && (parser.pos as usize) + 1 < js.len() {
+            parser.pos += 1;
+            let e = js[parser.pos as usize];
+            if e == b'u' {
+                parser.pos += 1;
+                let mut k = 0u32;
+                while k < 4 && (parser.pos as usize) < js.len() && js[parser.pos as usize] != 0 {
+                    let h = js[parser.pos as usize];
+                    if !((h >= 48 && h <= 57) || (h >= 65 && h <= 70) || (h >= 97 && h <= 102)) {
+                        parser.pos = start;
+                        return ERROR_INVAL;
+                    }
+                    parser.pos += 1;
+                    k += 1;
+                }
+                parser.pos -= 1;
+            } else if !(e == b'"' || e == b'/' || e == b'\\' || e == b'b' || e == b'f' || e == b'r' || e == b'n' || e == b't') {
+                parser.pos = start;
+                return ERROR_INVAL;
+            }
+        }
+        parser.pos += 1;
+    }
+    parser.pos = start;
+    ERROR_PART
+}
+
+/// Closes the innermost open container. False if there is none or its kind differs.
+fn close(parser: &mut Parser, tokens: &mut [Token], kind: u8) -> bool
+    requires { parser.old.toknext ≤ length tokens.old }
+    ensures len { length tokens.new ≡ length tokens.old }
+    ensures same_count { parser.new.toknext ≡ parser.old.toknext }
+    ensures same_pos { parser.new.pos ≡ parser.old.pos }
+{
+    let mut i = parser.toknext as usize;
+    let mut found = false;
+    while i > 0 && !found {
+        i -= 1;
+        if tokens[i].start != -1 && tokens[i].end == -1 {
+            if tokens[i].kind != kind {
+                return false;
+            }
+            parser.toksuper = -1;
+            tokens[i].end = parser.pos as i32 + 1;
+            found = true;
+        }
+    }
+    if !found {
+        return false;
+    }
+    // jsmn looks again from the token just closed, which is not open any more.
+    let mut j = i + 1;
+    while j > 0 {
+        j -= 1;
+        if tokens[j].start != -1 && tokens[j].end == -1 {
+            parser.toksuper = j as i32;
+            break;
+        }
+    }
+    true
+}
+
+fn open_container(parser: &mut Parser, tokens: &[Token])
+    requires { parser.old.toknext ≤ length tokens.now }
+    ensures same_count { parser.new.toknext ≡ parser.old.toknext }
+    ensures same_pos { parser.new.pos ≡ parser.old.pos }
+{
+    let mut i = parser.toknext as usize;
+    while i > 0 {
+        i -= 1;
+        if tokens[i].kind == ARRAY || tokens[i].kind == OBJECT {
+            if tokens[i].start != -1 && tokens[i].end == -1 {
+                parser.toksuper = i as i32;
+                break;
+            }
+        }
+    }
+}
+
+fn any_open(parser: &Parser, tokens: &[Token]) -> bool
+    requires { parser.now.toknext ≤ length tokens.now }
+    ensures { result ≡ false → specs.AllClosed tokens.now parser.now.toknext }
+{
+    let mut i = parser.toknext as usize;
+    while i > 0 {
+        i -= 1;
+        if tokens[i].start != -1 && tokens[i].end == -1 {
+            return true;
+        }
+    }
+    false
+}
+
+pub fn parse(parser: &mut Parser, js: &[u8], tokens: &mut [Token], store: bool) -> i32
+    requires { parser.old.toknext ≤ length tokens.old }
+    ensures len { length tokens.new ≡ length tokens.old }
+    ensures bound { parser.new.toknext ≤ length tokens.new }
+    ensures stops { (k : ℕ) → result ≡ pos k → (length js.now ≤ parser.new.pos) ⊎ (get_elem? js.now parser.new.pos ≡ Some 0) }
+    ensures balanced { (k : ℕ) → result ≡ pos k → store ≡ true → specs.AllClosed tokens.new parser.new.toknext }
+{
+    let mut count = parser.toknext as i32;
+    while (parser.pos as usize) < js.len() && js[parser.pos as usize] != 0 {
+        let c = js[parser.pos as usize];
+        if c == b'{' || c == b'[' {
+            count += 1;
+            if store {
+                let Some(i) = alloc_token(parser, tokens) else {
+                    return ERROR_NOMEM;
+                };
+                if parser.toksuper != -1 {
+                    tokens[parser.toksuper as usize].size += 1;
+                }
+                tokens[i].kind = if c == b'{' { OBJECT } else { ARRAY };
+                tokens[i].start = parser.pos as i32;
+                parser.toksuper = parser.toknext as i32 - 1;
+            }
+        } else if c == b'}' || c == b']' {
+            if store {
+                let kind = if c == b'}' { OBJECT } else { ARRAY };
+                if !close(parser, tokens, kind) {
+                    return ERROR_INVAL;
+                }
+            }
+        } else if c == b'"' {
+            let r = parse_string(parser, js, tokens, store);
+            if r < 0 {
+                return r;
+            }
+            count += 1;
+            if parser.toksuper != -1 && store {
+                tokens[parser.toksuper as usize].size += 1;
+            }
+        } else if c == b'\t' || c == b'\r' || c == b'\n' || c == b' ' {
+        } else if c == b':' {
+            parser.toksuper = parser.toknext as i32 - 1;
+        } else if c == b',' {
+            if store && parser.toksuper != -1
+                && tokens[parser.toksuper as usize].kind != ARRAY
+                && tokens[parser.toksuper as usize].kind != OBJECT
+            {
+                open_container(parser, tokens);
+            }
+        } else {
+            let r = parse_primitive(parser, js, tokens, store);
+            if r < 0 {
+                return r;
+            }
+            count += 1;
+            if parser.toksuper != -1 && store {
+                tokens[parser.toksuper as usize].size += 1;
+            }
+        }
+        parser.pos += 1;
+    }
+    if store && any_open(parser, tokens) {
+        return ERROR_PART;
+    }
+    count
+}
+
+#[unconfined]
+fn main() -> ExitCode {
+    let mut store = true;
+    let mut n: usize = 128;
+    let mut args = env::args();
+    args.next();
+    if let Some(a) = args.next() {
+        if a.as_str() == "null" {
+            store = false;
+            n = 0;
+        } else {
+            let mut v: usize = 0;
+            for &b in a.as_str().as_bytes() {
+                if b < b'0' || b > b'9' || v > 100000 {
+                    return ExitCode::from(2u8);
+                }
+                v = v * 10 + (b - b'0') as usize;
+            }
+            n = v;
+        }
+    }
+    let mut input = Vec::new();
+    if io::stdin().read_to_end(&mut input).is_err() {
+        return ExitCode::from(1u8);
+    }
+    if input.len() > 1048576 {
+        return ExitCode::from(2u8);
+    }
+    let mut tokens = vec![Token { kind: 0, start: 0, end: 0, size: 0 }; n];
+    let mut parser = init();
+    let r = parse(&mut parser, &input, &mut tokens, store);
+    println!("r={} pos={} toknext={} toksuper={}", r, parser.pos, parser.toknext, parser.toksuper);
+    for i in 0..parser.toknext as usize {
+        println!("{} {} {} {}", tokens[i].kind, tokens[i].start, tokens[i].end, tokens[i].size);
+    }
+    ExitCode::from(0u8)
+}

@@ -1,0 +1,89 @@
+#![dialect(Rust)]
+
+
+// Deny a few warnings in doctests, since rustdoc `allow`s many warnings by default
+
+
+
+mod algo;
+
+use std::hash::Hasher;
+use std::io::{self, BufRead};
+#[derive(Debug, Copy, Clone)]
+pub struct Adler32 {
+    a: u16,
+    b: u16,
+}
+
+impl Adler32 {
+    #[inline]
+    pub fn new() -> Self
+    {
+        Self::default()
+    }
+    #[inline]
+    #[total]
+    pub const fn from_checksum(sum: u32) -> Self
+        ensures { result.a ≡ sum % 65536 × result.b ≡ sum / 65536 % 65536 }
+    {
+        Adler32 {
+            a: sum as u16,
+            b: (sum >> 16) as u16,
+        }
+    }
+    #[inline]
+    #[total]
+    pub fn checksum(&self) -> u32
+        ensures { result ≡ self.now.b * 65536 + self.now.a }
+    {
+        (u32::from(self.b) << 16) | u32::from(self.a)
+    }
+    pub fn write_slice(&mut self, bytes: &[u8])
+        ensures { self.new.a < 65521 }
+        ensures { self.new.b < 65521 }
+    {
+        self.compute(bytes);
+    }
+}
+
+impl Default for Adler32 {
+    #[inline]
+    fn default() -> Self {
+        Adler32 { a: 1, b: 0 }
+    }
+}
+
+impl Hasher for Adler32 {
+    #[inline]
+    fn finish(&self) -> u64 {
+        u64::from(self.checksum())
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        self.write_slice(bytes);
+    }
+}
+pub fn adler32_slice(data: &[u8]) -> u32
+    ensures { result % 65536 < 65521 }
+    ensures { result / 65536 < 65521 }
+{
+    let mut h = Adler32::new();
+    h.write_slice(data);
+    h.checksum()
+}
+pub fn adler32<R: BufRead>(mut reader: R) -> io::Result<u32> {
+    let mut h = Adler32::new();
+    loop {
+        let len = {
+            let buf = reader.fill_buf()?;
+            if buf.is_empty() {
+                return Ok(h.checksum());
+            }
+
+            h.write_slice(buf);
+            buf.len()
+        };
+        reader.consume(len);
+    }
+}
+

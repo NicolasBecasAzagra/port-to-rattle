@@ -1,0 +1,197 @@
+//! A port of leven's index.js. Strings are slices of UTF-16 code units, as in JavaScript.
+
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use std::io::{self, Read};
+use std::process::ExitCode;
+
+ghost { from std.List use reverse };
+ghost { from native.List use get_elem? };
+
+/// Levenshtein distance, capped at `max_distance` if there is one.
+#[total]
+pub fn leven(first: &[u16], second: &[u16], max_distance: Option<usize>) -> usize
+    ensures cap { (m : ℕ) → max_distance ≡ Some m → result ≤ m }
+    ensures exact { max_distance ≡ None → result ≡ specs.lev (reverse first.now) (reverse second.now) }
+{
+    let (mut first, mut second) = (first, second);
+    if first.len() > second.len() {
+        let swap = first;
+        first = second;
+        second = swap;
+    }
+
+    let mut first_length = first.len();
+    let mut second_length = second.len();
+
+    while first_length > 0 && first[first_length - 1] == second[second_length - 1] {
+        first_length -= 1;
+        second_length -= 1;
+    }
+
+    let mut start = 0usize;
+    while start < first_length && first[start] == second[start] {
+        start += 1;
+    }
+
+    first_length -= start;
+    second_length -= start;
+
+    let short = &first[start..start + first_length];
+    let long = &second[start..start + second_length];
+
+    match max_distance {
+        None => {
+            if first_length == 0 {
+                second_length
+            } else {
+                full_distance(short, long)
+            }
+        }
+        Some(max) => {
+            if second_length - first_length > max {
+                max
+            } else if first_length == 0 {
+                second_length
+            } else {
+                banded_distance(short, long, max)
+            }
+        }
+    }
+}
+
+#[total]
+pub fn first_row(count: usize) -> Vec<usize>
+    ensures size { length result ≡ count }
+    ensures cells { (k : ℕ) → k < count → get_elem? result k ≡ Some (k + 1) }
+{
+    let mut row = Vec::new();
+    for index in 0..count {
+        row.push(index + 1);
+    }
+    row
+}
+
+#[total]
+pub fn full_distance(first: &[u16], second: &[u16]) -> usize
+    requires { length first.now ≤ length second.now }
+    requires { 0 < length first.now }
+    ensures { result ≡ specs.lev (reverse first.now) (reverse second.now) }
+{
+    let mut row = first_row(first.len());
+    let mut current = 0usize;
+
+    for row_index in 0..second.len() {
+        let code = second[row_index];
+        let mut temporary = row_index;
+        current = row_index + 1;
+
+        for index in 0..first.len() {
+            let substituted = if code == first[index] { temporary } else { temporary + 1 };
+            temporary = row[index];
+            current = if temporary > current {
+                if substituted > current { current + 1 } else { substituted }
+            } else {
+                if substituted > temporary { temporary + 1 } else { substituted }
+            };
+            row[index] = current;
+        }
+    }
+
+    current
+}
+
+/// Same table as `full_distance`, but only the cells within `max_distance` of the diagonal.
+#[total]
+pub fn banded_distance(first: &[u16], second: &[u16], max_distance: usize) -> usize
+    requires { length first.now ≤ length second.now }
+    requires { 0 < length first.now }
+    requires { length second.now - length first.now ≤ max_distance }
+    ensures { result ≤ max_distance }
+{
+    let mut row = first_row(first.len());
+    let outside = max_distance.saturating_add(1);
+
+    for row_index in 0..second.len() {
+        let code = second[row_index];
+        let low = row_index.saturating_sub(max_distance);
+        let reach = row_index.saturating_add(max_distance);
+        let high = if reach < first.len() - 1 { reach } else { first.len() - 1 };
+
+        let mut temporary = if low > 0 { row[low - 1] } else { row_index };
+        let mut current = if low > 0 { outside } else { row_index + 1 };
+        let mut row_minimum = outside;
+
+        for index in low..high + 1 {
+            let substituted = if code == first[index] { temporary } else { temporary.saturating_add(1) };
+            temporary = row[index];
+            current = if temporary > current {
+                if substituted > current { current.saturating_add(1) } else { substituted }
+            } else {
+                if substituted > temporary { temporary.saturating_add(1) } else { substituted }
+            };
+            row[index] = current;
+
+            if current < row_minimum {
+                row_minimum = current;
+            }
+        }
+
+        if row_minimum > max_distance {
+            return max_distance;
+        }
+    }
+
+    let distance = row[first.len() - 1];
+    if distance < max_distance { distance } else { max_distance }
+}
+
+/// The UTF-16 code units that a JavaScript string holds for this text.
+pub fn utf16(text: &str) -> Vec<u16> {
+    let mut units = Vec::new();
+    for c in text.chars() {
+        let code = c as u32;
+        if code < 0x10000 {
+            units.push(code as u16);
+        } else {
+            let rest = code.wrapping_sub(0x10000);
+            units.push((0xD800 + ((rest >> 10) & 0x3FF)) as u16);
+            units.push((0xDC00 + (rest & 0x3FF)) as u16);
+        }
+    }
+    units
+}
+
+/// The input is "cap\0first\0second". The cap is "-" for none, else decimal digits.
+fn main() -> ExitCode {
+    let mut input = Vec::new();
+    if io::stdin().read_to_end(&mut input).is_err() {
+        return bad();
+    }
+    let Ok(text) = std::str::from_utf8(&input) else {
+        return bad();
+    };
+    let parts: Vec<&str> = text.split('\0').collect();
+    if parts.len() != 3 {
+        return bad();
+    }
+    let max_distance = if parts[0] == "-" {
+        None
+    } else {
+        match parts[0].parse::<usize>() {
+            Ok(n) => Some(n),
+            Err(_) => return bad(),
+        }
+    };
+    // The original returns 0 for equal strings before it looks at the cap.
+    let first = utf16(parts[1]);
+    let second = utf16(parts[2]);
+    println!("{}", leven(&first, &second, max_distance));
+    ExitCode::from(0u8)
+}
+
+fn bad() -> ExitCode {
+    eprintln!("bad input");
+    ExitCode::from(2u8)
+}

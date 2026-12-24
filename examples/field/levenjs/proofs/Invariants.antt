@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.levenjs.crate.given use banded_distance-given, first_row-given, full_distance-given, leven-given
+from Rattle.levenjs.specs use cell, lev
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, min, refl, take, true, ℕ, ◌*◌, ◌++◌,
+    ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use reverse
+from std.Path use ap, subst, sym, ◌∙◌
+
+abbrev pub leven {𝓁} : leven-given {𝓁, _}
+leven = record {
+  loop-first_length = λ now.
+    (now.first_length ≤ now.second_length)
+    × (now.first_length ≤ length now.first.now)
+    × (now.second_length ≤ length now.second.now)
+    × (lev (reverse (take now.first_length now.first.now)) (reverse (take now.second_length now.second.now))
+        ≡ lev (reverse now.first.now) (reverse now.second.now));
+  loop-first_length-measure = λ now. now.first_length;
+  loop-start = λ now.
+    (now.start ≤ now.first_length)
+    × (lev (reverse (drop now.start (take now.first_length now.first.now)))
+           (reverse (drop now.start (take now.second_length now.second.now)))
+        ≡ lev (reverse now.first.now) (reverse now.second.now));
+  loop-start-measure = λ now. now.first_length - now.start;
+}
+
+abbrev pub first_row {𝓁} : first_row-given {𝓁, _}
+first_row = record {
+  loop-index = λ now.
+    (length now.row ≡ now.index)
+    × ((k : ℕ) → k < now.index → get_elem? now.row k ≡ Some (k + 1));
+}
+
+abbrev pub full_distance {𝓁} : full_distance-given {𝓁, _}
+full_distance = record {
+  loop-row_index = λ now.
+    (length now.row ≡ length now.first.now)
+    × ((k : ℕ) → k < length now.first.now → get_elem? now.row k ≡ Some (cell now.first.now now.second.now (k + 1) now.row_index))
+    × (0 < now.row_index → now.current ≡ cell now.first.now now.second.now (length now.first.now) now.row_index);
+  loop-index = λ now.
+    (length now.row ≡ length now.first.now)
+    × (now.temporary ≡ cell now.first.now now.second.now now.index now.row_index)
+    × (now.current ≡ cell now.first.now now.second.now now.index (now.row_index + 1))
+    × ((k : ℕ) → k < now.index → get_elem? now.row k ≡ Some (cell now.first.now now.second.now (k + 1) (now.row_index + 1)))
+    × ((k : ℕ) → now.index ≤ k → k < length now.first.now → get_elem? now.row k ≡ Some (cell now.first.now now.second.now (k + 1) now.row_index));
+}
+
+abbrev pub banded_distance {𝓁} : banded_distance-given {𝓁, _}
+banded_distance = record {
+  loop-row_index = λ now. length now.row ≡ length now.first.now;
+  loop-index = λ now. length now.row ≡ length now.first.now;
+}
