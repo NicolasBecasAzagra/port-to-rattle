@@ -1,0 +1,19 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, min, refl, take, true, ℕ, ◌*◌, ◌++◌,
+    ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use reverse
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- The Levenshtein distance by its textbook recursion. The lists are read from the end of the
+-- strings: the heads are the last code units.
+abbrev pub lev : List ℕ → List ℕ → ℕ
+lev [] b = length b
+lev (x ∷ a) [] = length (x ∷ a)
+lev (x ∷ a) (y ∷ b) =
+  min (min (lev a (y ∷ b) + 1) (lev (x ∷ a) b + 1)) (lev a b + cond (eqb x y) 0 1)
+
+-- The distance between the first i units of xs and the first j units of ys.
+abbrev pub cell : List ℕ → List ℕ → ℕ → ℕ → ℕ
+cell xs ys i j = lev (reverse (take i xs)) (reverse (take j ys))

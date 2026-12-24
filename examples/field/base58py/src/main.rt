@@ -1,0 +1,219 @@
+//! Port of base58/__init__.py: b58encode and b58decode with the Bitcoin alphabet.
+
+#![dialect(Rust)]
+
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+
+/// `digits * src + add`, with `digits` little-endian in base `dst`.
+#[total]
+pub fn mul_add(digits: &[u8], src: u32, dst: u32, add: u32) -> Vec<u8>
+    requires { (58 ≤ dst) × (dst ≤ 256) × (src ≤ 256) × (add < src) × (specs.all_below dst digits.now ≡ true) }
+    ensures { result ≡ specs.step src dst add digits.now }
+{
+    let mut next = Vec::new();
+    let mut carry = add;
+    for &digit in digits {
+        carry += digit as u32 * src;
+        next.push((carry % dst) as u8);
+        carry /= dst;
+    }
+    if carry != 0 {
+        next.push((carry % dst) as u8);
+        if carry / dst != 0 {
+            next.push((carry / dst) as u8);
+        }
+    }
+    next
+}
+
+/// The number written big-endian in base `src`, as little-endian digits in base `dst`.
+#[total]
+pub fn convert(input: &[u8], src: u32, dst: u32) -> Vec<u8>
+    requires { (58 ≤ dst) × (dst ≤ 256) × (src ≤ 256) × (specs.all_below src input.now ≡ true) }
+    ensures value { specs.value_le dst result ≡ specs.value_be src 0 input.now }
+    ensures digits { specs.all_below dst result ≡ true }
+    ensures canonical { specs.trimmed result ≡ true }
+    ensures exact { result ≡ specs.convert_from src dst [] input.now }
+{
+    let mut out: Vec<u8> = Vec::new();
+    for &x in input {
+        out = mul_add(&out, src, dst, x as u32);
+    }
+    out
+}
+
+/// The character of the alphabet for a digit.
+#[total]
+pub fn symbol(digit: u8) -> u8
+    requires { digit < 58 }
+    ensures { result ≡ specs.symbol digit }
+{
+    if digit < 9 {
+        b'1' + digit
+    } else if digit < 17 {
+        b'A' + (digit - 9)
+    } else if digit < 22 {
+        b'J' + (digit - 17)
+    } else if digit < 33 {
+        b'P' + (digit - 22)
+    } else if digit < 44 {
+        b'a' + (digit - 33)
+    } else {
+        b'm' + (digit - 44)
+    }
+}
+
+/// The digit of a character, or `None` if it is not in the alphabet.
+#[total]
+pub fn digit_of(byte: u8) -> Option<u8>
+    ensures value { result ≡ specs.digit_of byte }
+    ensures bound { (d : ℕ) → result ≡ Some d → d < 58 }
+{
+    if byte >= b'1' && byte <= b'9' {
+        Some(byte - b'1')
+    } else if byte >= b'A' && byte <= b'H' {
+        Some(byte - b'A' + 9)
+    } else if byte >= b'J' && byte <= b'N' {
+        Some(byte - b'J' + 17)
+    } else if byte >= b'P' && byte <= b'Z' {
+        Some(byte - b'P' + 22)
+    } else if byte >= b'a' && byte <= b'k' {
+        Some(byte - b'a' + 33)
+    } else if byte >= b'm' && byte <= b'z' {
+        Some(byte - b'm' + 44)
+    } else {
+        None
+    }
+}
+
+/// Python's `bytes.rstrip()` whitespace.
+#[total]
+pub fn is_space(byte: u8) -> bool
+    ensures { result ≡ specs.is_space byte }
+{
+    byte == b' ' || (byte >= 9 && byte <= 13)
+}
+
+#[total]
+pub fn encode(input: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.encode input.now }
+{
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < input.len() && input[i] == 0 {
+        out.push(b'1');
+        i += 1;
+    }
+    let digits = convert(input, 256, 58);
+    let mut j = digits.len();
+    while j > 0 {
+        j -= 1;
+        out.push(symbol(digits[j]));
+    }
+    out
+}
+
+/// The decoded bytes, or the first byte that is not in the alphabet.
+#[total]
+pub fn decode(input: &[u8]) -> Result<Vec<u8>, u8>
+{
+    let mut end = input.len();
+    while end > 0 && is_space(input[end - 1]) {
+        end -= 1;
+    }
+    let mut out = Vec::new();
+    let mut digits = Vec::new();
+    let mut i = 0;
+    while i < end && input[i] == b'1' {
+        out.push(0u8);
+        i += 1;
+    }
+    while i < end {
+        let Some(digit) = digit_of(input[i]) else {
+            return Err(input[i]);
+        };
+        digits.push(digit);
+        i += 1;
+    }
+    let number = convert(&digits, 58, 256);
+    let mut j = number.len();
+    while j > 0 {
+        j -= 1;
+        out.push(number[j]);
+    }
+    Ok(out)
+}
+
+/// Python's `repr(chr(byte))`, in UTF-8.
+fn repr(byte: u8) -> Vec<u8> {
+    let quote = if byte == b'\'' { b'"' } else { b'\'' };
+    let mut out = Vec::new();
+    out.push(quote);
+    if byte == b'\\' {
+        out.push(b'\\');
+        out.push(b'\\');
+    } else if byte == b'\t' {
+        out.push(b'\\');
+        out.push(b't');
+    } else if byte == b'\n' {
+        out.push(b'\\');
+        out.push(b'n');
+    } else if byte == b'\r' {
+        out.push(b'\\');
+        out.push(b'r');
+    } else if byte < 32 || (byte >= 127 && byte <= 160) || byte == 173 {
+        out.push(b'\\');
+        out.push(b'x');
+        out.push(hex(byte / 16));
+        out.push(hex(byte % 16));
+    } else if byte < 128 {
+        out.push(byte);
+    } else {
+        out.push(192 + byte / 64);
+        out.push(128 + byte % 64);
+    }
+    out.push(quote);
+    out
+}
+
+fn hex(n: u8) -> u8 {
+    if n < 10 { b'0' + n } else { b'a' + (n % 16 - 10) }
+}
+
+fn main() -> ExitCode {
+    let mut input = Vec::new();
+    if io::stdin().read_to_end(&mut input).is_err() {
+        eprintln!("cannot read input");
+        return ExitCode::from(3u8);
+    }
+    let mut args = std::env::args();
+    let _ = args.next();
+    let decoding = match args.next() {
+        Some(mode) => mode == "decode",
+        None => false,
+    };
+    let output = if decoding {
+        match decode(&input) {
+            Ok(bytes) => bytes,
+            Err(byte) => {
+                let mut message = Vec::new();
+                for &c in b"Invalid character " {
+                    message.push(c);
+                }
+                for &c in &repr(byte) {
+                    message.push(c);
+                }
+                message.push(b'\n');
+                let _ = io::stderr().write_all(&message);
+                return ExitCode::from(1u8);
+            }
+        }
+    } else {
+        encode(&input)
+    };
+    if io::stdout().write_all(&output).is_err() {
+        return ExitCode::from(3u8);
+    }
+    ExitCode::from(0u8)
+}

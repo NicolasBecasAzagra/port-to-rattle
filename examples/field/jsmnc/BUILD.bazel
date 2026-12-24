@@ -1,0 +1,6 @@
+load("//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "jsmnc",
+    deps = ["//library/std"],
+)

@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from RattleGenerated.Prelude use bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌≡◌
+from native.Bits use mul-two-pow-bit_or
+from Rattle.adler2rs.crate.needs use adler-impl-Adler32-checksum-returns-goal
+
+pub adler-impl-Adler32-checksum-returns {𝓁} : adler-impl-Adler32-checksum-returns-goal {𝓁}
+adler-impl-Adler32-checksum-returns known =
+  let low : known.from-2.result < 2 ^ 16 = grind in
+  let joined : bit_or (known.from.result * (2 ^ 16)) known.from-2.result ≡ known.from.result * (2 ^ 16) + known.from-2.result = mul-two-pow-bit_or 16 known.from.result known.from-2.result low in
+  grind (joined)

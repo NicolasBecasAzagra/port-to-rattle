@@ -1,0 +1,15 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, false, length, true, ℕ, ℤ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from RattleIntegers.Integer use negsuc, pos
+
+from Rattle.jsmnc.types use Token
+
+-- A token is closed unless it has a start and no end.
+abbrev pub Closed : Token → Type 0
+Closed t = (t.start ≡ negsuc 0) ⊎ (t.end ≡ negsuc 0 → ⊥)
+
+-- Every one of the first n tokens is closed.
+abbrev pub AllClosed : List Token → ℕ → Type 0
+AllClosed tokens n = (i : ℕ) (t : Token) → i < n → get_elem? tokens i ≡ Some t → Closed t

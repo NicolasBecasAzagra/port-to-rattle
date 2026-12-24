@@ -1,0 +1,67 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, drop, length, take, [], cond, eqb, false, leb, ltb, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌,
+    ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌||◌
+
+-- Little-endian digits: the value of the number they write in base b.
+abbrev pub value_le : ℕ → List ℕ → ℕ
+value_le _ [] = 0
+value_le b (d ∷ ds) = d + b * value_le b ds
+
+-- Big-endian digits, after the value acc.
+abbrev pub value_be : ℕ → ℕ → List ℕ → ℕ
+value_be _ acc [] = acc
+value_be b acc (x ∷ xs) = value_be b (acc * b + x) xs
+
+abbrev pub all_below : ℕ → List ℕ → Bool
+all_below _ [] = true
+all_below b (d ∷ ds) = ltb d b && all_below b ds
+
+-- No zero digit at the most significant (last) end.
+abbrev pub trimmed : List ℕ → Bool
+trimmed [] = true
+trimmed (d ∷ []) = ltb 0 d
+trimmed (_ ∷ e ∷ rest) = trimmed (e ∷ rest)
+
+abbrev pub flush : ℕ → ℕ → List ℕ
+flush dst c = cond (eqb c 0) [] (cond (eqb (c / dst) 0) [ c % dst ] (c % dst ∷ [ c / dst ]))
+
+abbrev pub step : ℕ → ℕ → ℕ → List ℕ → List ℕ
+step _ dst carry [] = flush dst carry
+step src dst carry (d ∷ ds) = (carry + d * src) % dst ∷ step src dst ((carry + d * src) / dst) ds
+
+abbrev pub convert_from : ℕ → ℕ → List ℕ → List ℕ → List ℕ
+convert_from _ _ out [] = out
+convert_from src dst out (x ∷ xs) = convert_from src dst (step src dst x out) xs
+
+abbrev pub symbol : ℕ → ℕ
+symbol d =
+  cond (ltb d 9) (49 + d)
+    (cond (ltb d 17) (65 + (d - 9))
+      (cond (ltb d 22) (74 + (d - 17))
+        (cond (ltb d 33) (80 + (d - 22))
+          (cond (ltb d 44) (97 + (d - 33)) (109 + (d - 44))))))
+
+abbrev pub digit_of : ℕ → Option ℕ
+digit_of c =
+  cond (leb 49 c && leb c 57) (Some (c - 49))
+    (cond (leb 65 c && leb c 72) (Some (c - 65 + 9))
+      (cond (leb 74 c && leb c 78) (Some (c - 74 + 17))
+        (cond (leb 80 c && leb c 90) (Some (c - 80 + 22))
+          (cond (leb 97 c && leb c 107) (Some (c - 97 + 33))
+            (cond (leb 109 c && leb c 122) (Some (c - 109 + 44)) None)))))
+
+abbrev pub is_space : ℕ → Bool
+is_space byte = eqb byte 32 || (leb 9 byte && leb byte 13)
+
+abbrev pub ones : List ℕ → List ℕ
+ones [] = []
+ones (x ∷ rest) = cond (eqb x 0) (49 ∷ ones rest) []
+
+abbrev pub symbols : List ℕ → List ℕ
+symbols [] = []
+symbols (d ∷ ds) = symbols ds ++ [ symbol d ]
+
+abbrev pub encode : List ℕ → List ℕ
+encode input = ones input ++ symbols (convert_from 256 58 [] input)
+
