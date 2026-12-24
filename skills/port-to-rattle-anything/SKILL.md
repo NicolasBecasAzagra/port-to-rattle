@@ -57,7 +57,15 @@ test -x "${RATTLE_REPO:?set it to your anthropics/rattle checkout}/rattle/build/
   && echo "compiler: built" || echo "compiler: missing"
 ```
 
-Building the compiler takes hours: 4 to 6 on 12 cores with 32 GiB of memory, and 18 on 6 cores
+The quickest toolchain is the container image, which needs Docker on x86-64 with AVX2 and 16 GiB.
+It holds an unofficial build of the compiler; say so to the user before using it:
+
+```sh
+docker run --rm -it -v "$PWD:/work" ghcr.io/nicolasbecasazagra/port-to-rattle-anything/toolchain:3237c14
+```
+
+Inside, `$RATTLE_REPO` is set and the standard library is already proved. Building the compiler
+yourself takes hours: 4 to 6 on 12 cores with 32 GiB of memory, and 18 on 6 cores
 with 11 GiB and 32 GiB of swap. Tell the user before starting. The first build of any program also
 proves the standard library, which can take half an hour.
 

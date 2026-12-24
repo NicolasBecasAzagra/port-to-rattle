@@ -1,6 +1,7 @@
 # port-to-rattle-anything
 
 [![CI](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/actions/workflows/ci.yml)
+[![Prove examples](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/actions/workflows/prove.yml/badge.svg)](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/actions/workflows/prove.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 An agent skill for porting programs to [Rattle](https://github.com/anthropics/rattle), Anthropic's
@@ -10,7 +11,7 @@ Rust-like language with machine-checked proofs.
 
 ## Status
 
-Early (0.6.0). The scripts are tested, and small ports have been built, proved and compared on a real
+Early (0.7.0). The scripts are tested, and small ports have been built, proved and compared on a real
 toolchain at Rattle commit `3237c14`: see [`examples/minmax`](examples/minmax) and a
 [field test on four public projects](docs/field-test.md) ([the ports](examples/field)), where full behavior was proved only in
 part. Larger ports have not been tried. If you try one, please
@@ -56,12 +57,27 @@ Then ask, for example: `Port this project to Rattle`.
 ## Requirements
 
 - Python 3.10 or newer for the scripts.
-- To build and prove: x86-64 Linux with AVX2 and a built Rattle toolchain. See
+- To build and prove: x86-64 with AVX2 and either [the container image](docker) or your own built
+  toolchain. To build one yourself, see
   [Rattle's requirements](https://github.com/anthropics/rattle/blob/main/rattle/README.md#getting-started),
   which include hours of build time and 32 GiB of memory for a build from source. Our build took 18
   hours on 6 cores with 11 GiB of memory and 32 GiB of swap. It is done once. After it, the first
   example took 30 minutes to prove the standard library, and the port itself under a minute.
 - To write proofs: the `rattle` and `antt` skills that ship with Rattle.
+
+## Try it in two commands
+
+With Docker on an x86-64 machine with AVX2 and 16 GiB of memory, this proves one of the example ports
+and compares it with its original. There is no compiler to build; the image is about 11 GB unpacked.
+
+```sh
+git clone https://github.com/NicolasBecasAzagra/port-to-rattle-anything && cd port-to-rattle-anything
+docker run --rm -v "$PWD:/work:ro" ghcr.io/nicolasbecasazagra/port-to-rattle-anything/toolchain:3237c14 \
+  /work/examples/field/verify.sh levenjs
+```
+
+The CI of this repository does the same for all five examples. The [image](docker) holds our own,
+unofficial build of the compiler.
 
 ## See what your project needs
 
