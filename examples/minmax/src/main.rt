@@ -44,23 +44,22 @@ pub fn largest(values: &[u32]) -> u32
 }
 
 /// Python's `bytes.split()` also splits on the vertical tab, unlike `split_ascii_whitespace`.
-fn is_separator(byte: u8) -> bool {
+#[total]
+pub fn is_separator(byte: u8) -> bool
+    ensures { result ≡ specs.is_separator byte }
+{
     byte == b' ' || (byte >= 9 && byte <= 13)
 }
 
-fn main() -> ExitCode {
-    let mut input = Vec::new();
-    if io::stdin().read_to_end(&mut input).is_err() {
-        eprintln!("cannot read input");
-        return ExitCode::from(1u8);
-    }
+/// The numbers in the input, or `None` if it holds anything else.
+#[total]
+pub fn parse(input: &[u8]) -> Option<Vec<u32>>
+    ensures { result ≡ specs.parse input.now }
+{
     let mut values = Vec::new();
     let mut in_word = false;
     let mut word: u64 = 0;
-    let mut index = 0;
-    // One pass beyond the end closes the last word.
-    while index <= input.len() {
-        let byte = if index < input.len() { input[index] } else { b' ' };
+    for &byte in input {
         if is_separator(byte) {
             if in_word {
                 values.push(word as u32);
@@ -71,15 +70,28 @@ fn main() -> ExitCode {
             in_word = true;
             word = word * 10 + (byte - b'0') as u64;
             if word > u32::MAX as u64 {
-                eprintln!("bad input");
-                return ExitCode::from(2u8);
+                return None;
             }
         } else {
-            eprintln!("bad input");
-            return ExitCode::from(2u8);
+            return None;
         }
-        index += 1;
     }
+    if in_word {
+        values.push(word as u32);
+    }
+    Some(values)
+}
+
+fn main() -> ExitCode {
+    let mut input = Vec::new();
+    if io::stdin().read_to_end(&mut input).is_err() {
+        eprintln!("cannot read input");
+        return ExitCode::from(1u8);
+    }
+    let Some(values) = parse(&input) else {
+        eprintln!("bad input");
+        return ExitCode::from(2u8);
+    };
     if values.is_empty() {
         println!("empty");
     } else {

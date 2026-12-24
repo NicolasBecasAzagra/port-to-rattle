@@ -1,9 +1,10 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.minmax.crate.given use largest-given, smallest-given
-from Rattle.minmax.specs use largest_from, smallest_from
-from RattleGenerated.Prelude use List, ℕ, ◌≡◌
+from Rattle.minmax.crate.given use largest-given, parse-given, smallest-given
+from Rattle.minmax.specs use largest_from, parse_from, smallest_from
+from Rattle.minmax.specs use parse as specs-parse
+from RattleGenerated.Prelude use Bool, List, false, ℕ, ◌≡◌, ◌≤◌
 
 abbrev pub smallest {𝓁} : smallest-given {𝓁, _}
 smallest = record {
@@ -13,4 +14,14 @@ smallest = record {
 abbrev pub largest {𝓁} : largest-given {𝓁, _}
 largest = record {
   loop-value = λ now. largest_from now.best now.value-iterator ≡ largest_from 0 now.values.now;
+}
+
+-- What is left to read, from the current state, gives the meaning of the whole input. A number that
+-- is not inside a word is 0, and a word never passes the limit, so the next digit cannot overflow.
+abbrev pub parse {𝓁} : parse-given {𝓁, _}
+parse = record {
+  loop-byte = λ now.
+    (parse_from now.in_word now.word now.values now.byte-iterator ≡ specs-parse now.input.now)
+    × (now.word ≤ 4294967295)
+    × (now.in_word ≡ false → now.word ≡ 0);
 }
