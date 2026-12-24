@@ -5,8 +5,10 @@ The specification is a JSON file such as:
 
     {"args": [{"type": "int", "min": 0, "max": 255}], "stdin": {"type": "text", "max_len": 40}}
 
-Types: int (min, max), choice (values), text (max_len), ints (min, max, max_len: a list
-separated by spaces) and, for stdin only, bytes (max_len).
+Types: int (min, max), choice (values), text (max_len, alphabet), ints (min, max, max_len: a list
+separated by spaces), join (parts: other fields, sep: the text between them) and, for stdin only,
+bytes (max_len). text and bytes take "sizes", lengths to always try, such as a block size and its
+neighbors.
 
 Exit codes: 0 cases written, 2 the specification is not usable.
 """
@@ -38,6 +40,20 @@ def length(field):
     return size
 
 
+def sizes(field):
+    wanted = field.get("sizes", [])
+    if not all(type(n) is int and n >= 0 for n in wanted):
+        raise ValueError("sizes must be non-negative integers")
+    return wanted
+
+
+def alphabet(field):
+    letters = field.get("alphabet", TEXT_ALPHABET)
+    if not isinstance(letters, str) or not letters:
+        raise ValueError("alphabet must be a non-empty string")
+    return letters
+
+
 def int_edges(low, high):
     # The powers of two around the usual integer widths, where ports overflow.
     near = [low, low + 1, -1, 0, 1, high - 1, high]
@@ -54,11 +70,27 @@ def edges(field):
         if not field["values"]:
             raise ValueError("choice needs at least one value")
         return list(field["values"])
+    if kind == "join":
+        # Every part at its first edge, then one part at a time at each of the others.
+        choices = [edges(part) for part in field["parts"]]
+        base = [values[0] for values in choices]
+        rows = [base] + [
+            [*base[:i], value, *base[i + 1 :]]
+            for i, values in enumerate(choices)
+            for value in values[1:]
+        ]
+        return list(dict.fromkeys(field["sep"].join(map(str, row)) for row in rows))
     size = length(field)
     if kind == "text":
-        return list(dict.fromkeys([t for t in TEXT_EDGES if len(t) <= size] + ["a" * size]))
+        letters = alphabet(field)
+        known = TEXT_EDGES if "alphabet" not in field else ["", letters[0], letters[-1]]
+        found = [t for t in known if len(t) <= size] + [letters[0] * size]
+        found += [(letters * (n // len(letters) + 1))[:n] for n in sizes(field)]
+        return list(dict.fromkeys(found))
     if kind == "bytes":
-        return list(dict.fromkeys(v[:size] for v in (b"", b"\x00", b"\xff\xfe", bytes(range(256)))))
+        found = [v[:size] for v in (b"", b"\x00", b"\xff\xfe", bytes(range(256)))]
+        found += [(b"\xff" * n) for n in sizes(field)]
+        return list(dict.fromkeys(found))
     if kind == "ints":
         low, high = limits(field)
         single = [str(v) for v in int_edges(low, high)]
@@ -73,9 +105,11 @@ def sample(field, rng):
         return rng.randint(*limits(field))
     if kind == "choice":
         return rng.choice(field["values"])
+    if kind == "join":
+        return field["sep"].join(str(sample(part, rng)) for part in field["parts"])
     size = rng.randint(0, length(field))
     if kind == "text":
-        return "".join(rng.choice(TEXT_ALPHABET) for _ in range(size))
+        return "".join(rng.choice(alphabet(field)) for _ in range(size))
     if kind == "bytes":
         return rng.randbytes(size)
     low, high = limits(field)
