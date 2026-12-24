@@ -40,5 +40,7 @@ RATTLE_REPO=/path/to/rattle ./verify.sh
 The first set of cases had no tab between numbers, so a parser that rejected tabs passed all 416 of
 them. `mutate.py` showed it, and the case was added.
 
-With contracts only on the minimum and maximum, `mutate.py` with the build as its check caught none
-of 22 changes. With `parse` proved, it catches 16 of 18, and the other 2 behave the same.
+With the current `mutate.py`, 23 of 26 changes are caught: 21 by the build and 2 only by the cases.
+Of the 3 that survive, 2 behave the same, and 1 changes the exit code for a failed read of standard
+input, which no case can cause. An earlier version tried fewer kinds of change, so its higher
+looking scores are not comparable.
