@@ -1,4 +1,5 @@
-from RattleGenerated.Prelude use List, [], ◌∷◌, ℕ
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌∷◌, ◌||◌
 from native.Bool use ltb
 from std.Bool use cond
 
@@ -15,3 +16,30 @@ smallest_from best (x ∷ rest) = smallest_from (smaller best x) rest
 abbrev pub largest_from : ℕ → List ℕ → ℕ
 largest_from best [] = best
 largest_from best (x ∷ rest) = largest_from (larger best x) rest
+
+-- What the input means: words of ASCII digits, separated as Python's bytes.split() separates them,
+-- each at most 4294967295. Anything else makes the whole input bad.
+
+abbrev pub is_separator : ℕ → Bool
+is_separator byte = eqb byte 32 || (leb 9 byte && leb byte 13)
+
+abbrev pub is_digit : ℕ → Bool
+is_digit byte = leb 48 byte && leb byte 57
+
+-- The numbers once the current word, if there is one, ends.
+abbrev pub close : Bool → ℕ → List ℕ → List ℕ
+close inside word values = cond inside (values ++ [ word ]) values
+
+abbrev pub parse_from : Bool → ℕ → List ℕ → List ℕ → Option (List ℕ)
+parse_from inside word values [] = Some (close inside word values)
+parse_from inside word values (byte ∷ rest) =
+  cond (is_separator byte)
+    (parse_from false 0 (close inside word values) rest)
+    (cond (is_digit byte)
+      (cond (leb (word * 10 + (byte - 48)) 4294967295)
+        (parse_from true (word * 10 + (byte - 48)) values rest)
+        None)
+      None)
+
+abbrev pub parse : List ℕ → Option (List ℕ)
+parse bytes = parse_from false 0 [] bytes
