@@ -84,6 +84,7 @@ All work without the skill and have no dependencies.
 | [`compare.py`](skills/port-to-rattle-anything/scripts/compare.py) | Compares exit code, output and written files on the same cases, and shrinks failing inputs |
 | [`mutate.py`](skills/port-to-rattle-anything/scripts/mutate.py) | Breaks the port on purpose and lists what survives, counting apart what the build and the cases caught |
 | [`coverage.py`](skills/port-to-rattle-anything/scripts/coverage.py) | Says which functions have a contract, which only cannot panic, and which have nothing |
+| [`report.py`](skills/port-to-rattle-anything/scripts/report.py) | Runs build, comparison, audit, coverage and mutation, and writes the evidence from what ran |
 | [`audit.py`](skills/port-to-rattle-anything/scripts/audit.py) | Lists disabled proofs, axioms, foreign code and unproved builds |
 
 Try the [comparison demo](examples/compare-demo), which needs no Rattle toolchain.

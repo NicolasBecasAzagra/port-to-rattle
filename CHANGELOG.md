@@ -7,6 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Added
 
+- `report.py`, one command that runs every check and writes the evidence.
 - `coverage.py`, a report of which functions the proofs say nothing about.
 - A container image with a ready Rattle toolchain.
 - `docs/field-test.md`, the results of porting four public projects.
