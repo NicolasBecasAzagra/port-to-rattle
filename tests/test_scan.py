@@ -141,6 +141,11 @@ class ScanTest(unittest.TestCase):
         self.write("app/src/main.rs", "fn main() {}\n")
         self.assertEqual([d["name"] for d in scan.scan(self.root)["dependencies"]], ["libc"])
 
+    def test_optional_dependencies_are_left_out(self):
+        self.write("Cargo.toml", '[dependencies]\ncore = { version = "1", optional = true }\n')
+        self.write("src/lib.rs", "fn a() {}\n")
+        self.assertEqual(scan.scan(self.root)["dependencies"], [])
+
     def test_installed_and_generated_folders_are_skipped(self):
         self.write("node_modules/x/index.js", "require('child_process')\n")
         self.write(".claude/skills/s/tool.py", "import subprocess\n")
