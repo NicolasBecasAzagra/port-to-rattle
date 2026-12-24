@@ -6,6 +6,8 @@ A ready Rattle toolchain, so that you can build and prove without the many-hour 
 docker run --rm -it -v "$PWD:/work" ghcr.io/nicolasbecasazagra/port-to-rattle-anything/toolchain:3237c14
 ```
 
+The image is large, about 11 GB unpacked. This repository's CI uses it to prove the examples.
+
 Inside, `$RATTLE_REPO` is a checkout of `anthropics/rattle` with its compiler and proved standard
 library. It needs an x86-64 machine with AVX2 and 16 GiB of memory. On Apple silicon it runs only
 under emulation, which we have not tried.
