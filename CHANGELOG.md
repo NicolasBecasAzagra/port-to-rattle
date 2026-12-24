@@ -3,6 +3,12 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- `examples/minmax` proves its input parsing against a specification. Only `main` has no contract.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added
@@ -51,6 +57,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 - `audit.py`, to list disabled proofs and assumptions.
 - Comparison demo, tests and CI.
 
+[0.5.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.5.0
 [0.4.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.4.0
 [0.3.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.3.0
 [0.2.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.2.0
