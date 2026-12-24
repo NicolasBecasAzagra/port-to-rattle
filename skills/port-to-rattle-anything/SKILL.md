@@ -203,6 +203,15 @@ python3 "$SKILL/scripts/audit.py" "$RATTLE_REPO/rattle/ports/NAME"
 
 ## 7. Report
 
+Write the specification that `report.py` describes in its header, run it, and give the user the
+report it writes. It records what ran, with checksums of the sources and cases:
+
+```sh
+python3 "$SKILL/scripts/report.py" port.json
+```
+
+Add in your own words what it cannot know:
+
 | Item | Say |
 |---|---|
 | Build | Built and proved, built without proofs, or **unbuilt** |
