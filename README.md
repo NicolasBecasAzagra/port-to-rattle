@@ -71,7 +71,7 @@ python3 skills/port-to-rattle-anything/scripts/scan.py path/to/project
 
 The report shows how much of the code has no recognized blocker, how much waits for a blocked file,
 and an order that ports each file after the ones it needs. Imports are followed in Rust, Python,
-JavaScript, TypeScript, C and C++.
+JavaScript, TypeScript, C, C++, Go and Java.
 
 ## Scripts
 
