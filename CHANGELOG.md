@@ -3,7 +3,7 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-24
 
 ### Added
 
@@ -11,7 +11,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 - `fuzz.py`, a search for differences guided by the original's behavior.
 - `report.py`, one command that runs every check and writes the evidence.
 - `coverage.py`, a report of which functions the proofs say nothing about.
-- A container image with a ready Rattle toolchain.
+- A container image with a ready Rattle toolchain, and CI that proves every example with it.
 - `docs/field-test.md`, the results of porting four public projects.
 - `examples/field`, those four ports with their originals, licenses and a verification script.
 
@@ -87,6 +87,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 - `audit.py`, to list disabled proofs and assumptions.
 - Comparison demo, tests and CI.
 
+[0.7.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.7.0
 [0.6.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.6.0
 [0.5.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.5.0
 [0.4.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.4.0
