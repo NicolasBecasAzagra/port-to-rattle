@@ -8,6 +8,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 ### Added
 
 - `docs/field-test.md`, the results of porting four public projects.
+- `examples/field`, those four ports with their originals, licenses and a verification script.
 
 ### Changed
 

@@ -12,7 +12,7 @@ Rust-like language with machine-checked proofs.
 
 Early (0.6.0). The scripts are tested, and small ports have been built, proved and compared on a real
 toolchain at Rattle commit `3237c14`: see [`examples/minmax`](examples/minmax) and a
-[field test on four public projects](docs/field-test.md), where full behavior was proved only in
+[field test on four public projects](docs/field-test.md) ([the ports](examples/field)), where full behavior was proved only in
 part. Larger ports have not been tried. If you try one, please
 [tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/issues).
 
@@ -107,4 +107,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The ports in [`examples/field`](examples/field) keep their originals' licenses.
