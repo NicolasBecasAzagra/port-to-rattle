@@ -2,6 +2,10 @@
 """Break a port on purpose, one change at a time, and report the changes that a check misses.
 
     python3 mutate.py src/lib.rt -- bazel build //pkg:name
+    python3 mutate.py src/lib.rt --build "bazel build //pkg:name" -- sh compare.sh
+
+With --build, a change is first built; only one that still builds reaches the check, and the two are
+counted apart. --sample N tries N changes spread over the file.
 
 A surviving change means that the check cannot tell the code from a wrong one: a contract is too
 weak, or the comparison cases miss an input. Contract clauses, comments and literals are never
@@ -16,6 +20,7 @@ import argparse
 import contextlib
 import os
 import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -36,10 +41,29 @@ REPLACEMENTS = {
     " || ": " && ",
     " and ": " or ",
     " or ": " and ",
+    " * ": " / ",
+    " / ": " * ",
+    " % ": " / ",
+    " << ": " >> ",
+    " >> ": " << ",
+    " & ": " | ",
+    " | ": " & ",
+    " ^ ": " & ",
+    " += ": " -= ",
+    " -= ": " += ",
+    " *= ": " /= ",
+    " /= ": " *= ",
+    " %= ": " /= ",
 }
-WORDS = {"true": "false", "false": "true", "True": "False", "False": "True", "0": "1", "1": "0"}
+WORDS = {"true": "false", "false": "true", "True": "False", "False": "True"}
+# A decimal literal, with the type suffix that Rust allows, left as it is.
+NUMBER = r"(?<![\w.])\d[\d_]*(?=(?:[iu](?:8|16|32|64|128|size))?(?![\w.]))"
 TARGET = re.compile(
-    "|".join(map(re.escape, REPLACEMENTS)) + r"|(?<![\w.])(?:" + "|".join(WORDS) + r")(?![\w.])"
+    "|".join(map(re.escape, REPLACEMENTS))
+    + r"|(?<![\w.])(?:"
+    + "|".join(WORDS)
+    + r")(?![\w.])|"
+    + NUMBER
 )
 
 RUST_LIKE = {".rt", ".rs"}
@@ -105,7 +129,10 @@ def mutants(text, suffix):
     """Yield (line number, old, new, changed text) for each single change."""
     for match in TARGET.finditer(mask(text, suffix)):
         old = match.group()
-        new = REPLACEMENTS.get(old) or WORDS[old]
+        new = REPLACEMENTS.get(old) or WORDS.get(old)
+        if new is None:
+            number = int(old)
+            new = str({0: 1, 1: 0}.get(number, number + 1))
         line = text.count("\n", 0, match.start()) + 1
         yield line, old.strip(), new.strip(), text[: match.start()] + new + text[match.end() :]
 
@@ -136,21 +163,46 @@ def interrupt(*_):
     raise KeyboardInterrupt
 
 
-def check_file(path, command, timeout, limit):
-    backup = path.with_name(path.name + ".orig")
-    if backup.exists() or backup.is_symlink():
-        raise RuntimeError(f"{backup} exists: restore or delete it first")
-    original = path.read_bytes()
-    changes = list(mutants(original.decode("utf-8"), path.suffix))[:limit]
-    if not changes:
-        raise RuntimeError(f"nothing to change in {path}")
+def spread(changes, count):
+    """Return count changes taken evenly from the whole list."""
+    if count is None or count >= len(changes):
+        return changes
+    return [changes[i * len(changes) // count] for i in range(count)]
+
+
+def judge(command, build, timeout):
+    """Return what caught the current file ("build", "check" or "timeout"), or None."""
+    if build:
+        result = passes(build, timeout)
+        if not result:
+            return "timeout" if result is None else "build"
+    result = passes(command, timeout)
+    if result:
+        return None
+    return "timeout" if result is None else "check"
+
+
+def require(command, timeout):
+    """Fail, showing why, unless the command passes on the unchanged file."""
     with tempfile.TemporaryFile() as output:
         if not passes(command, timeout, output):
             output.seek(0)
             tail = output.read()[-2000:].decode("utf-8", "replace")
             raise RuntimeError(f"the check fails on the unchanged file:\n{tail}")
-    survivors = []
-    timeouts = 0
+
+
+def check_file(path, command, build, options, counts):
+    """Try each change, adding to counts as it goes, so that an interrupted run can report."""
+    backup = path.with_name(path.name + ".orig")
+    if backup.exists() or backup.is_symlink():
+        raise RuntimeError(f"{backup} exists: restore or delete it first")
+    original = path.read_bytes()
+    changes = list(mutants(original.decode("utf-8"), path.suffix))
+    changes = spread(changes, options.sample)[: options.limit]
+    if not changes:
+        raise RuntimeError(f"nothing to change in {path}")
+    for step in filter(None, (build, command)):
+        require(step, options.timeout)
     # A closed terminal or a dropped connection must restore the file too.
     stops = (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
     previous = {stop: signal.signal(stop, interrupt) for stop in stops}
@@ -158,19 +210,26 @@ def check_file(path, command, timeout, limit):
     with open(backup, "xb") as handle:
         handle.write(original)
     try:
-        for line, old, new, text in changes:
+        for index, (line, old, new, text) in enumerate(changes, 1):
             path.write_bytes(text.encode("utf-8"))
-            result = passes(command, timeout)
-            timeouts += result is None
-            if result:
-                survivors.append((line, old, new))
+            caught = judge(command, build, options.timeout)
+            counts[caught] = counts.get(caught, 0) + 1
+            print(f"[{index}/{len(changes)}] line {line}: {old} -> {new}", file=sys.stderr)
+            if caught is None:
                 print(f"SURVIVED {path}:{line}: {old} -> {new}", flush=True)
     finally:
         path.write_bytes(original)
         backup.unlink()
         for stop, handler in previous.items():
             signal.signal(stop, handler)
-    return len(changes), survivors, timeouts
+
+
+def summary(counts):
+    tried = sum(counts.values())
+    caught = tried - counts.get(None, 0)
+    names = {"build": "by the build", "check": "by the check", "timeout": "by timeout"}
+    parts = [f"{counts[key]} {name}" for key, name in names.items() if key in counts]
+    return f"{caught}/{tried} changes caught" + (f": {', '.join(parts)}" if parts else "")
 
 
 def main(argv=None):
@@ -178,28 +237,29 @@ def main(argv=None):
         description=__doc__.splitlines()[0], usage="%(prog)s FILE [options] -- COMMAND ..."
     )
     parser.add_argument("file", help="source file to change")
-    parser.add_argument("--timeout", type=float, default=600.0, help="seconds per check")
-    parser.add_argument("--limit", type=int, help="try at most this many changes")
+    parser.add_argument("--build", help="command that must pass before the check, counted apart")
+    parser.add_argument("--timeout", type=float, default=600.0, help="seconds per command")
+    parser.add_argument("--sample", type=int, help="try this many changes, spread over the file")
+    parser.add_argument("--limit", type=int, help="try at most the first changes")
     argv = sys.argv[1:] if argv is None else argv
     split = argv.index("--") if "--" in argv else len(argv)
     options = parser.parse_args(argv[:split])
     command = argv[split + 1 :]
 
+    counts = {}
     try:
         if not command:
             raise RuntimeError("give the check after --")
-        total, survivors, timeouts = check_file(
-            Path(options.file), command, options.timeout, options.limit
-        )
-    except (OSError, UnicodeError, RuntimeError) as error:
+        build = shlex.split(options.build) if options.build else None
+        check_file(Path(options.file), command, build, options, counts)
+    except (OSError, ValueError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        print("error: interrupted, the file is restored", file=sys.stderr)
+        print(f"interrupted, the file is restored. So far: {summary(counts)}", file=sys.stderr)
         return 2
-    note = f", {timeouts} of them by timeout" if timeouts else ""
-    print(f"{total - len(survivors)}/{total} changes caught{note}")
-    return 1 if survivors else 0
+    print(summary(counts))
+    return 1 if counts.get(None) else 0
 
 
 if __name__ == "__main__":
