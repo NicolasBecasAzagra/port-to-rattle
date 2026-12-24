@@ -10,9 +10,10 @@ Rust-like language with machine-checked proofs.
 
 ## Status
 
-Early (0.6.0). The scripts are tested, and one small program has been ported, proved and compared on
-a real toolchain at Rattle commit `3237c14`: see [`examples/minmax`](examples/minmax). Larger ports
-have not been tried. If you try one, please
+Early (0.6.0). The scripts are tested, and small ports have been built, proved and compared on a real
+toolchain at Rattle commit `3237c14`: see [`examples/minmax`](examples/minmax) and a
+[field test on four public projects](docs/field-test.md), where full behavior was proved only in
+part. Larger ports have not been tried. If you try one, please
 [tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/issues).
 
 ## Why

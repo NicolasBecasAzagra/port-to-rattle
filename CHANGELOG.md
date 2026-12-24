@@ -3,6 +3,16 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `docs/field-test.md`, the results of porting four public projects.
+
+### Changed
+
+- `examples/minmax` reports its mutation results from the current `mutate.py`.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added
