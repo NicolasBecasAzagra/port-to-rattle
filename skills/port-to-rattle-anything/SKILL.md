@@ -163,7 +163,9 @@ in a minimum does).
 
 ## 6. Add contracts and prove
 
-Add contracts one function at a time, starting where a bug would cost most. Contract what the
+Add contracts one function at a time, starting where a bug would cost most. Keep input and output in
+a small `main` and move parsing and logic into functions without them, which are far easier to prove
+(see `examples/minmax` in this skill's repository). Contract what the
 caller relies on, not a restatement of the body. A contract can be too weak and still prove, so
 run `mutate.py` with the build alone as the check:
 
