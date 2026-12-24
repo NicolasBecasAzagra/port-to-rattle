@@ -3,6 +3,20 @@
 This project follows [Keep a Changelog](https://keepachangelog.com) and
 [Semantic Versioning](https://semver.org).
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- `mutate.py`: changes arithmetic and bit operators and constants, `--build` to count proofs apart
+  from cases, `--sample`, and progress with a partial summary.
+- `cases.py`: `alphabet`, `sizes` and `join`.
+- `references/proof-techniques.md`, and guidance from porting four public projects.
+
+### Fixed
+
+- `mutate.py` tried too few kinds of change, so earlier scores overstated what was checked.
+- `scan.py` flags Python code that may rely on unbounded integers and skips optional dependencies.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
@@ -57,6 +71,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com) and
 - `audit.py`, to list disabled proofs and assumptions.
 - Comparison demo, tests and CI.
 
+[0.6.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.6.0
 [0.5.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.5.0
 [0.4.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.4.0
 [0.3.0]: https://github.com/NicolasBecasAzagra/port-to-rattle-anything/releases/tag/v0.3.0
