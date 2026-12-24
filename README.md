@@ -10,9 +10,9 @@ Rust-like language with machine-checked proofs.
 
 ## Status
 
-Early (0.3.0). The scripts are tested. The skill's guidance is taken from Rattle's
-documentation at commit `3237c14`, and **no port has been built or proved with it yet**. If you
-try it on a real Rattle toolchain, please
+Early (0.4.0). The scripts are tested, and one small program has been ported, proved and compared on
+a real toolchain at Rattle commit `3237c14`: see [`examples/minmax`](examples/minmax). Larger ports
+have not been tried. If you try one, please
 [tell us what happened](https://github.com/NicolasBecasAzagra/port-to-rattle-anything/issues).
 
 ## Why
@@ -57,7 +57,9 @@ Then ask, for example: `Port this project to Rattle`.
 - Python 3.10 or newer for the scripts.
 - To build and prove: x86-64 Linux with AVX2 and a built Rattle toolchain. See
   [Rattle's requirements](https://github.com/anthropics/rattle/blob/main/rattle/README.md#getting-started),
-  which include hours of build time and 32 GiB of memory for a build from source.
+  which include hours of build time and 32 GiB of memory for a build from source. Our build took 18
+  hours on 6 cores with 11 GiB of memory and 32 GiB of swap. It is done once. After it, the first
+  example took 30 minutes to prove the standard library, and the port itself under a minute.
 - To write proofs: the `rattle` and `antt` skills that ship with Rattle.
 
 ## See what your project needs
