@@ -57,6 +57,10 @@ test -x "${RATTLE_REPO:?set it to your anthropics/rattle checkout}/rattle/build/
   && echo "compiler: built" || echo "compiler: missing"
 ```
 
+Building the compiler takes hours: 4 to 6 on 12 cores with 32 GiB of memory, and 18 on 6 cores
+with 11 GiB and 32 GiB of swap. Tell the user before starting. The first build of any program also
+proves the standard library, which can take half an hour.
+
 **Without a toolchain**, say so. You may still plan and write leaf modules, but skip the comparison
 and the proofs of the port, and report it as **unbuilt**.
 
@@ -121,7 +125,9 @@ rattle_binary(
 )
 ```
 
-Build with `bazel build //ports/NAME:NAME` from `$RATTLE_REPO/rattle`. To keep the port in another
+Build with `bazel build //ports/NAME:NAME` from `$RATTLE_REPO/rattle`. While working, `bazel run
+//ports/NAME:NAME.dev` rechecks only what changed. In `specs/`, import `List`, `[]` and `◌∷◌` from
+`RattleGenerated.Prelude`. To keep the port in another
 Bazel module, start from `rattle/tests/outside` and note that Bazel reads the Rust toolchain
 settings from the root module only, so copy them from `rattle/MODULE.bazel` and `rattle/.bazelrc`.
 
@@ -164,6 +170,9 @@ run `mutate.py` with the build alone as the check:
 ```sh
 python3 "$SKILL/scripts/mutate.py" path/to/lib.rt -- bazel build //ports/NAME:NAME
 ```
+
+A function without a contract lets every change through, so read the survivors by function. Where
+the script finds nothing to change in a proved function, break it by hand.
 
 A surviving change is something the contracts allow. Strengthen them, or say so in the report.
 The script skips contract clauses, comments and literals, and restores the file.
